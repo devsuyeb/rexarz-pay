@@ -150,3 +150,11 @@ a:hover {
     outline: 2px solid var(--color-primary-soft);
     border-color: var(--color-primary);
 }
+
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-text);
+    -webkit-box-shadow: 0 0 0 1000px var(--color-bg) inset;
+    transition: background-color 5000s ease-in-out 0s;
+}

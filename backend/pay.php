@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/models/payment_method.php';
 $token = trim((string)($_GET['token'] ?? ''));
 $payment = $token !== '' ? get_payment_by_token($token) : null;
 $methods = get_payment_methods(true);
+$csrf = csrf_token();
 
 $page_title = 'Checkout';
 $page_css = ['pages/checkout.css'];
@@ -148,7 +149,7 @@ require_once __DIR__ . '/includes/partials/header.php';
                     </div>
 
                     <form id="verifyForm" novalidate>
-                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                         <input type="hidden" name="payment_token" value="<?= e($payment['payment_token']) ?>">
                         <input type="hidden" name="provider" id="providerInput" value="<?= e($first['provider']) ?>">
 
