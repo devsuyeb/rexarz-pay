@@ -26,41 +26,110 @@ class SmsListenerService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "rexarz_gateway_listener"
+        private const val ALERT_CHANNEL_ID = "rexarz_order_alerts"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_SYNC_NOW = "com.mfs.gateway.ACTION_SYNC_NOW"
         const val ACTION_REFRESH_NOTIFICATION = "com.mfs.gateway.ACTION_REFRESH_NOTIFICATION"
     }
 
     private var scheduler: ScheduledExecutorService? = null
-    private var tickCount = 0
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        createNotificationChannels()
         startForeground(NOTIFICATION_ID, buildNotification())
         SmsSyncDispatcher.flushPending(this)
 
         scheduler = Executors.newSingleThreadScheduledExecutor().also { exec ->
-            exec.execute { sendHeartbeatPing(true) }
+            exec.execute { sendHeartbeatAndCheckOrders() }
             exec.scheduleAtFixedRate({
-                tickCount++
                 if (SmsQueueDb(applicationContext).getPending().isNotEmpty()) {
                     SmsSyncDispatcher.flushPending(applicationContext)
                 }
-                if (tickCount % 3 == 0) {
-                    sendHeartbeatPing(true)
-                }
+                sendHeartbeatAndCheckOrders()
             }, 60, 60, TimeUnit.SECONDS)
         }
     }
 
-    private fun sendHeartbeatPing(active: Boolean) {
+    private fun sendHeartbeatAndCheckOrders() {
         val cfg = ConfigStore(applicationContext)
         if (!cfg.isConfigured()) return
         val unsent = SmsQueueDb(applicationContext).getPending().size
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val unrestricted = pm.isIgnoringBatteryOptimizations(packageName)
-        GatewayApiClient.sendPing(cfg, active, unsent, unrestricted)
+
+        val ping = GatewayApiClient.sendPing(cfg, true, unsent, unrestricted)
+        if (!ping.success) return
+
+        val seenKeys = cfg.getNotifiedOrderKeys()
+        val isFirstBaseline = !cfg.hasOrderBaseline
+        var changed = false
+
+        for (order in ping.recentOrders) {
+            val key = "${order.id}:${order.status}"
+            if (seenKeys.contains(key)) continue
+
+            seenKeys.add(key)
+            changed = true
+
+            // On initial sync, skip alerting historical paid orders
+            if (isFirstBaseline && order.status == "paid") continue
+
+            when (order.status) {
+                "pending_verification" -> showOrderNotification(
+                    order.id.toInt(),
+                    "New Payment Submitted · #${order.orderId}",
+                    "${"%.2f".format(order.amount)} BDT via ${order.provider.uppercase()} · TrxID: ${order.trxId}"
+                )
+                "manual_review" -> showOrderNotification(
+                    order.id.toInt(),
+                    "Manual Review Needed · #${order.orderId}",
+                    "${"%.2f".format(order.amount)} BDT · 30m window expired, tap to verify"
+                )
+                "paid" -> if (order.verifiedBy == "auto_sms") {
+                    showOrderNotification(
+                        order.id.toInt(),
+                        "Payment Verified · #${order.orderId}",
+                        "${"%.2f".format(order.amount)} BDT confirmed via ${order.provider.uppercase()}"
+                    )
+                }
+            }
+        }
+
+        if (isFirstBaseline) {
+            cfg.hasOrderBaseline = true
+        }
+        if (changed) {
+            cfg.saveNotifiedOrderKeys(seenKeys)
+            applicationContext.sendBroadcast(
+                Intent(SmsSyncDispatcher.ACTION_QUEUE_UPDATED).setPackage(applicationContext.packageName)
+            )
+        }
+    }
+
+    private fun showOrderNotification(orderId: Int, title: String, body: String) {
+        val tapIntent = Intent(this, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_OPEN_TAB, 1)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val tapPending = PendingIntent.getActivity(
+            this,
+            2000 + (orderId % 1000),
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notif = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(tapPending)
+            .build()
+
+        getSystemService(NotificationManager::class.java).notify(3000 + (orderId % 1000), notif)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -98,17 +167,20 @@ class SmsListenerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Rexarz Pay Listener",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Keeps bKash, Nagad, Rocket & Upay SMS forwarding active"
-                setShowBadge(false)
-            }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Rexarz Pay Listener", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Keeps bKash, Nagad, Rocket & Upay SMS forwarding active"
+                    setShowBadge(false)
+                }
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(ALERT_CHANNEL_ID, "Order & Payment Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Notifies when customers submit payments or orders need manual review"
+                }
+            )
         }
     }
 

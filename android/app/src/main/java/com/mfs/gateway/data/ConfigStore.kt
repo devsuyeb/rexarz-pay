@@ -22,6 +22,20 @@ class ConfigStore(context: Context) {
         get() = prefs.getBoolean("listener_enabled", false)
         set(value) = prefs.edit().putBoolean("listener_enabled", value).apply()
 
+    var hasOrderBaseline: Boolean
+        get() = prefs.getBoolean("has_order_baseline", false)
+        set(value) = prefs.edit().putBoolean("has_order_baseline", value).apply()
+
+    fun getNotifiedOrderKeys(): MutableSet<String> {
+        return prefs.getStringSet("notified_order_keys", emptySet())?.toMutableSet() ?: mutableSetOf()
+    }
+
+    fun saveNotifiedOrderKeys(keys: Set<String>) {
+        // Keep only the latest 100 entries to prevent unbounded preference growth
+        val trimmed = if (keys.size > 100) keys.toList().takeLast(100).toSet() else keys
+        prefs.edit().putStringSet("notified_order_keys", trimmed).apply()
+    }
+
     fun isConfigured(): Boolean =
         serverUrl.isNotBlank() && deviceKey.isNotBlank() && deviceSecret.isNotBlank()
 

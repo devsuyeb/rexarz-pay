@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../../includes/helpers/auth.php';
 require_once __DIR__ . '/../../../includes/helpers/response.php';
+require_once __DIR__ . '/../../../includes/models/payment.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_response(false, null, 'Method not allowed.', 405);
@@ -23,5 +24,18 @@ $meta = [
 ];
 
 touch_device_heartbeat($meta);
+expire_overdue_payments();
 
-json_response(true, ['server_time' => time()], 'Pong.');
+$pdo = get_db();
+$recentOrders = $pdo->query(
+    "SELECT id, merchant_order_id, amount, provider, trx_id, status, verified_by
+     FROM payments
+     WHERE status IN ('pending_verification', 'manual_review', 'paid')
+     ORDER BY id DESC
+     LIMIT 15"
+)->fetchAll();
+
+json_response(true, [
+    'server_time' => time(),
+    'recent_orders' => $recentOrders,
+], 'Pong.');

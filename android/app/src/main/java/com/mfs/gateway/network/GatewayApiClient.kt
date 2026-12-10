@@ -23,6 +23,16 @@ data class WebsitePayment(
 object GatewayApiClient {
 
     data class SendResult(val success: Boolean, val matched: Boolean = false, val message: String = "")
+    data class PingOrderEvent(
+        val id: Long,
+        val orderId: String,
+        val amount: Double,
+        val provider: String,
+        val trxId: String,
+        val status: String,
+        val verifiedBy: String
+    )
+    data class PingResult(val success: Boolean, val recentOrders: List<PingOrderEvent> = emptyList())
     data class OverviewResult(
         val success: Boolean,
         val payments: List<WebsitePayment> = emptyList(),
@@ -125,14 +135,40 @@ object GatewayApiClient {
         listenerActive: Boolean,
         unsentCount: Int,
         batteryUnrestricted: Boolean
-    ): Boolean {
-        if (!config.isConfigured()) return false
+    ): PingResult {
+        if (!config.isConfigured()) return PingResult(false)
         val payload = JSONObject().apply {
             put("listener_active", listenerActive)
             put("unsent_count", unsentCount)
             put("battery_unrestricted", batteryUnrestricted)
         }.toString()
-        return signedRequest(config, "POST", "/api/v1/device/ping.php", "", payload).first
+        val res = signedRequest(config, "POST", "/api/v1/device/ping.php", "", payload)
+        if (!res.first) return PingResult(false)
+
+        return try {
+            val data = JSONObject(res.second).optJSONObject("data")
+            val arr = data?.optJSONArray("recent_orders")
+            val list = mutableListOf<PingOrderEvent>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    list.add(
+                        PingOrderEvent(
+                            id = o.optLong("id"),
+                            orderId = o.optString("merchant_order_id", ""),
+                            amount = o.optDouble("amount", 0.0),
+                            provider = o.optString("provider", ""),
+                            trxId = o.optString("trx_id", ""),
+                            status = o.optString("status", ""),
+                            verifiedBy = o.optString("verified_by", "")
+                        )
+                    )
+                }
+            }
+            PingResult(true, list)
+        } catch (_: Exception) {
+            PingResult(true)
+        }
     }
 
     private fun signedRequest(

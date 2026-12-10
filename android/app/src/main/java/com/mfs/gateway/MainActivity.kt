@@ -29,6 +29,10 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+    }
+
     private lateinit var config: ConfigStore
     private lateinit var db: SmsQueueDb
     private lateinit var toolbar: MaterialToolbar
@@ -106,6 +110,20 @@ class MainActivity : AppCompatActivity() {
         })
 
         rebuildFilterChips()
+        handleTabIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleTabIntent(intent)
+    }
+
+    private fun handleTabIntent(intent: Intent?) {
+        val targetTab = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
+        if (targetTab in 0..1 && tabLayout.selectedTabPosition != targetTab) {
+            tabLayout.getTabAt(targetTab)?.select()
+        }
     }
 
     override fun onStart() {
