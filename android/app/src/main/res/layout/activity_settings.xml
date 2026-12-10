@@ -55,6 +55,24 @@
                         android:layout_marginTop="10dp"
                         android:text="Grant SMS Permissions"
                         android:textColor="@color/rexarz_text" />
+
+                    <Button
+                        android:id="@+id/btnBatteryOptimization"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Disable Battery Optimization"
+                        android:textColor="@color/rexarz_text" />
+
+                    <Button
+                        android:id="@+id/btnAppInfo"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Open App Info (Auto-Launch)"
+                        android:textColor="@color/rexarz_text" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

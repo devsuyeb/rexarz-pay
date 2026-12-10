@@ -1,12 +1,16 @@
 package com.mfs.gateway
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
@@ -22,6 +26,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var config: ConfigStore
     private lateinit var switchListener: MaterialSwitch
+    private lateinit var btnBatteryOptimization: Button
     private lateinit var etServerUrl: EditText
     private lateinit var etDeviceKey: EditText
     private lateinit var etDeviceSecret: EditText
@@ -37,6 +42,7 @@ class SettingsActivity : AppCompatActivity() {
         ).show()
     }
 
+    @SuppressLint("BatteryLife")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -46,6 +52,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
 
         switchListener = findViewById(R.id.switchListener)
+        btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization)
         etServerUrl = findViewById(R.id.etServerUrl)
         etDeviceKey = findViewById(R.id.etDeviceKey)
         etDeviceSecret = findViewById(R.id.etDeviceSecret)
@@ -53,6 +60,25 @@ class SettingsActivity : AppCompatActivity() {
         loadConfigFields()
 
         findViewById<Button>(R.id.btnPermissions).setOnClickListener { requestNeededPermissions() }
+
+        btnBatteryOptimization.setOnClickListener {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (pm.isIgnoringBatteryOptimizations(packageName)) {
+                Toast.makeText(this, "Battery optimization already disabled", Toast.LENGTH_SHORT).show()
+            } else {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
+        }
+
+        findViewById<Button>(R.id.btnAppInfo).setOnClickListener {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        }
 
         findViewById<Button>(R.id.btnPasteJson).setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -91,6 +117,16 @@ class SettingsActivity : AppCompatActivity() {
             } else {
                 stopService(serviceIntent)
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        btnBatteryOptimization.text = if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            "Battery: Unrestricted (OK)"
+        } else {
+            "Disable Battery Optimization"
         }
     }
 
