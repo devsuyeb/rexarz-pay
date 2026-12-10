@@ -112,9 +112,9 @@ function submit_customer_payment(string $token, string $provider, string $sender
             $pdo->commit();
             return ['ok' => true, 'payment' => $payment, 'matched' => true];
         }
-        if (!in_array($payment['status'], ['awaiting_payment', 'pending_verification', 'manual_review'], true)) {
+        if (!in_array($payment['status'], ['awaiting_payment', 'pending_verification'], true)) {
             $pdo->rollBack();
-            return ['ok' => false, 'message' => 'Payment cannot be modified in its current state.'];
+            return ['ok' => false, 'message' => 'This order requires manual verification or is already closed.'];
         }
 
         // Prevent TrxID reuse across already-paid or pending orders
@@ -129,13 +129,15 @@ function submit_customer_payment(string $token, string $provider, string $sender
             return ['ok' => false, 'message' => 'This Transaction ID has already been used.'];
         }
 
-        // Look for an unmatched SMS that already arrived
+        // Only auto-match an unmatched SMS received within the verification window (default 30 minutes)
+        $cutoff = date('Y-m-d H:i:s', time() - (VERIFICATION_WINDOW_MINUTES * 60));
         $smsStmt = $pdo->prepare(
             "SELECT * FROM sms_transactions
              WHERE provider = ? AND trx_id = ? AND status = 'unmatched'
+               AND received_at >= ?
              LIMIT 1 FOR UPDATE"
         );
-        $smsStmt->execute([$provider, $trxId]);
+        $smsStmt->execute([$provider, $trxId, $cutoff]);
         $sms = $smsStmt->fetch();
 
         $accountType = $method['account_type'];

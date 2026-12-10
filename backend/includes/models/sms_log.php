@@ -62,15 +62,21 @@ function ingest_sms_transaction(array $input): array
             return ['ok' => true, 'matched' => true, 'already_matched' => true, 'sms_id' => (int)$sms['id']];
         }
 
-        // Look for a waiting payment order
-        $payStmt = $pdo->prepare(
-            "SELECT * FROM payments
-             WHERE provider = ? AND trx_id = ? AND status = 'pending_verification'
-               AND (verification_expires_at IS NULL OR verification_expires_at > NOW())
-             LIMIT 1 FOR UPDATE"
-        );
-        $payStmt->execute([$provider, $trxId]);
-        $payment = $payStmt->fetch();
+        // Never auto-verify if the SMS itself is older than the 30-minute window
+        $isWithinWindow = strtotime($receivedAt) >= (time() - (VERIFICATION_WINDOW_MINUTES * 60));
+
+        // Look for a waiting payment order within its 30-minute window
+        $payment = null;
+        if ($isWithinWindow) {
+            $payStmt = $pdo->prepare(
+                "SELECT * FROM payments
+                 WHERE provider = ? AND trx_id = ? AND status = 'pending_verification'
+                   AND (verification_expires_at IS NULL OR verification_expires_at > NOW())
+                 LIMIT 1 FOR UPDATE"
+            );
+            $payStmt->execute([$provider, $trxId]);
+            $payment = $payStmt->fetch();
+        }
 
         if ($payment && (float)$sms['amount'] >= (float)$payment['amount']) {
             $deliveredAt = (int)$payment['auto_deliver'] ? date('Y-m-d H:i:s') : null;
