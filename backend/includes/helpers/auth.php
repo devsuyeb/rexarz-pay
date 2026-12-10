@@ -10,17 +10,11 @@ require_once __DIR__ . '/response.php';
  */
 function get_setting(string $key, string $default = ''): string
 {
-    static $cache = [];
-    if (array_key_exists($key, $cache)) {
-        return $cache[$key];
-    }
     $pdo = get_db();
     $stmt = $pdo->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
     $stmt->execute([$key]);
     $row = $stmt->fetch();
-    $val = $row ? (string)$row['setting_value'] : env_val(strtoupper($key), $default);
-    $cache[$key] = $val;
-    return $val;
+    return $row ? (string)$row['setting_value'] : env_val(strtoupper($key), $default);
 }
 
 function set_setting(string $key, string $value): void
@@ -85,4 +79,70 @@ function require_device_hmac_auth(string $rawBody): void
     if (!hash_equals($computed, strtolower($signature))) {
         json_response(false, null, 'Invalid HMAC signature.', 401);
     }
+
+    touch_device_heartbeat();
+}
+
+function touch_device_heartbeat(?array $meta = null): void
+{
+    set_setting('device_last_seen_at', (string)time());
+    if ($meta !== null) {
+        set_setting('device_status_meta', json_encode($meta, JSON_UNESCAPED_UNICODE) ?: '{}');
+    }
+}
+
+function get_device_connection_status(): array
+{
+    $lastSeen = (int)get_setting('device_last_seen_at', '0');
+    $metaRaw = get_setting('device_status_meta', '{}');
+    $meta = json_decode($metaRaw, true);
+    if (!is_array($meta)) {
+        $meta = [];
+    }
+
+    if ($lastSeen <= 0) {
+        return [
+            'state' => 'offline',
+            'label' => 'App Offline',
+            'badge_class' => 'rejected',
+            'ago' => 'Never connected',
+            'meta' => $meta,
+        ];
+    }
+
+    $diff = max(0, time() - $lastSeen);
+    $ago = match (true) {
+        $diff < 60 => 'just now',
+        $diff < 3600 => floor($diff / 60) . 'm ago',
+        $diff < 86400 => floor($diff / 3600) . 'h ago',
+        default => floor($diff / 86400) . 'd ago',
+    };
+
+    $listenerOff = isset($meta['listener_active']) && $meta['listener_active'] === false;
+    if ($listenerOff || $diff > 900) {
+        return [
+            'state' => 'offline',
+            'label' => 'App Offline',
+            'badge_class' => 'rejected',
+            'ago' => $ago,
+            'meta' => $meta,
+        ];
+    }
+    if ($diff > 300) {
+        return [
+            'state' => 'delayed',
+            'label' => 'App Delayed',
+            'badge_class' => 'pending_verification',
+            'ago' => $ago,
+            'meta' => $meta,
+        ];
+    }
+
+    return [
+        'state' => 'online',
+        'label' => 'App Online',
+        'badge_class' => 'paid',
+        'ago' => $ago,
+        'meta' => $meta,
+    ];
 }

@@ -120,6 +120,21 @@ object GatewayApiClient {
         return SendResult(res.first, message = res.second)
     }
 
+    fun sendPing(
+        config: ConfigStore,
+        listenerActive: Boolean,
+        unsentCount: Int,
+        batteryUnrestricted: Boolean
+    ): Boolean {
+        if (!config.isConfigured()) return false
+        val payload = JSONObject().apply {
+            put("listener_active", listenerActive)
+            put("unsent_count", unsentCount)
+            put("battery_unrestricted", batteryUnrestricted)
+        }.toString()
+        return signedRequest(config, "POST", "/api/v1/device/ping.php", "", payload).first
+    }
+
     private fun signedRequest(
         config: ConfigStore,
         method: String,

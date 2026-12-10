@@ -29,9 +29,15 @@ $recentPayments = $pdo->query(
 )->fetchAll();
 
 $csrf = csrf_token();
+$deviceStatus = get_device_connection_status();
 ?>
 <div class="page-head">
-    <h1>Payments</h1>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h1>Payments</h1>
+        <span class="badge badge-<?= e($deviceStatus['badge_class']) ?>" title="Last seen: <?= e($deviceStatus['ago']) ?>">
+            <?= e($deviceStatus['label']) ?> · <?= e($deviceStatus['ago']) ?>
+        </span>
+    </div>
     <form method="post" action="/admin/index.php" style="display:flex;gap:8px;">
         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
         <button type="submit" name="create_demo" value="1" class="btn btn-primary btn-sm">New Demo Payment</button>

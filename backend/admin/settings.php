@@ -31,9 +31,15 @@ $androidConfig = json_encode([
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
 $csrf = csrf_token();
+$deviceStatus = get_device_connection_status();
 ?>
 <div class="page-head">
-    <h1>API &amp; Android App</h1>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h1>API &amp; Android App</h1>
+        <span class="badge badge-<?= e($deviceStatus['badge_class']) ?>">
+            <?= e($deviceStatus['label']) ?> · <?= e($deviceStatus['ago']) ?>
+        </span>
+    </div>
 </div>
 
 <?php if ($notice !== ''): ?>

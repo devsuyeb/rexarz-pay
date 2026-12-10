@@ -10,11 +10,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.mfs.gateway.MainActivity
 import com.mfs.gateway.data.ConfigStore
 import com.mfs.gateway.data.SmsQueueDb
+import com.mfs.gateway.network.GatewayApiClient
 import com.mfs.gateway.receiver.RestartReceiver
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -30,6 +32,7 @@ class SmsListenerService : Service() {
     }
 
     private var scheduler: ScheduledExecutorService? = null
+    private var tickCount = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -38,12 +41,26 @@ class SmsListenerService : Service() {
         SmsSyncDispatcher.flushPending(this)
 
         scheduler = Executors.newSingleThreadScheduledExecutor().also { exec ->
+            exec.execute { sendHeartbeatPing(true) }
             exec.scheduleAtFixedRate({
+                tickCount++
                 if (SmsQueueDb(applicationContext).getPending().isNotEmpty()) {
                     SmsSyncDispatcher.flushPending(applicationContext)
                 }
+                if (tickCount % 3 == 0) {
+                    sendHeartbeatPing(true)
+                }
             }, 60, 60, TimeUnit.SECONDS)
         }
+    }
+
+    private fun sendHeartbeatPing(active: Boolean) {
+        val cfg = ConfigStore(applicationContext)
+        if (!cfg.isConfigured()) return
+        val unsent = SmsQueueDb(applicationContext).getPending().size
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val unrestricted = pm.isIgnoringBatteryOptimizations(packageName)
+        GatewayApiClient.sendPing(cfg, active, unsent, unrestricted)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
