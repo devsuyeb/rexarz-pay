@@ -90,14 +90,14 @@ object GatewayApiClient {
                     payments.add(
                         WebsitePayment(
                             id = o.optLong("id"),
-                            orderId = o.optString("merchant_order_id", ""),
+                            orderId = optStr(o, "merchant_order_id"),
                             amount = o.optDouble("amount", 0.0),
-                            provider = o.optString("provider", ""),
-                            senderNumber = o.optString("sender_number", ""),
-                            trxId = o.optString("trx_id", ""),
-                            status = o.optString("status", ""),
-                            verifiedBy = o.optString("verified_by", ""),
-                            createdAt = o.optString("created_at", "")
+                            provider = optStr(o, "provider"),
+                            senderNumber = optStr(o, "sender_number"),
+                            trxId = optStr(o, "trx_id"),
+                            status = optStr(o, "status"),
+                            verifiedBy = optStr(o, "verified_by"),
+                            createdAt = optStr(o, "created_at")
                         )
                     )
                 }
@@ -155,12 +155,12 @@ object GatewayApiClient {
                     list.add(
                         PingOrderEvent(
                             id = o.optLong("id"),
-                            orderId = o.optString("merchant_order_id", ""),
+                            orderId = optStr(o, "merchant_order_id"),
                             amount = o.optDouble("amount", 0.0),
-                            provider = o.optString("provider", ""),
-                            trxId = o.optString("trx_id", ""),
-                            status = o.optString("status", ""),
-                            verifiedBy = o.optString("verified_by", "")
+                            provider = optStr(o, "provider"),
+                            trxId = optStr(o, "trx_id"),
+                            status = optStr(o, "status"),
+                            verifiedBy = optStr(o, "verified_by")
                         )
                     )
                 }
@@ -210,6 +210,10 @@ object GatewayApiClient {
         } catch (e: Exception) {
             Pair(false, e.message ?: "Network error")
         }
+    }
+
+    private fun optStr(obj: JSONObject, key: String): String {
+        return if (obj.isNull(key)) "" else obj.optString(key, "")
     }
 
     private fun hmacSha256(data: String, secret: String): String {

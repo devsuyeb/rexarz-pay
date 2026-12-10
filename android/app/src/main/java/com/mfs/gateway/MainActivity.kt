@@ -24,6 +24,7 @@ import com.mfs.gateway.data.QueuedSms
 import com.mfs.gateway.data.SmsQueueDb
 import com.mfs.gateway.network.GatewayApiClient
 import com.mfs.gateway.network.WebsitePayment
+import com.mfs.gateway.parser.SmsInboxScanner
 import com.mfs.gateway.service.SmsListenerService
 import com.mfs.gateway.service.SmsSyncDispatcher
 import java.util.concurrent.Executors
@@ -82,8 +83,11 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_refresh -> {
-                    SmsSyncDispatcher.flushPending(this) { _, _ ->
-                        refreshServerOverview()
+                    ioExecutor.execute {
+                        SmsInboxScanner.scanRecentInbox(this)
+                        SmsSyncDispatcher.flushPending(this) { _, _ ->
+                            refreshServerOverview()
+                        }
                     }
                     true
                 }
@@ -307,7 +311,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(
                 ContextCompat.getColor(
                     context,
-                    if (sms.verified) R.color.rexarz_green else R.color.rexarz_amber
+                    if (sms.verified) R.color.rexarz_green else R.color.rexarz_text_muted
                 )
             )
         }
@@ -330,10 +334,14 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val detail = TextView(this).apply {
-            val prov = if (p.provider.isNotBlank()) p.provider.uppercase() else "-"
-            val trx = if (p.trxId.isNotBlank()) p.trxId else "-"
-            val snd = if (p.senderNumber.isNotBlank()) " · ${p.senderNumber}" else ""
-            text = "$prov · TrxID: $trx$snd"
+            text = if (p.provider.isBlank() && p.trxId.isBlank()) {
+                "No TrxID submitted"
+            } else {
+                val prov = if (p.provider.isNotBlank()) p.provider.uppercase() else "-"
+                val trx = if (p.trxId.isNotBlank()) p.trxId else "-"
+                val snd = if (p.senderNumber.isNotBlank()) " · ${p.senderNumber}" else ""
+                "$prov · TrxID: $trx$snd"
+            }
             textSize = 13f
             setPadding(0, 4, 0, 4)
             setTextColor(ContextCompat.getColor(context, R.color.rexarz_text_muted))
@@ -348,7 +356,7 @@ class MainActivity : AppCompatActivity() {
                     when (p.status) {
                         "paid" -> R.color.rexarz_green
                         "rejected", "expired" -> R.color.rexarz_red
-                        else -> R.color.rexarz_amber
+                        else -> R.color.rexarz_text_muted
                     }
                 )
             )

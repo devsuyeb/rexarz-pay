@@ -18,6 +18,7 @@ import com.mfs.gateway.R
 import com.mfs.gateway.data.ConfigStore
 import com.mfs.gateway.data.SmsQueueDb
 import com.mfs.gateway.network.GatewayApiClient
+import com.mfs.gateway.parser.SmsInboxScanner
 import com.mfs.gateway.receiver.RestartReceiver
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -42,8 +43,13 @@ class SmsListenerService : Service() {
         SmsSyncDispatcher.flushPending(this)
 
         scheduler = Executors.newSingleThreadScheduledExecutor().also { exec ->
-            exec.execute { sendHeartbeatAndCheckOrders() }
+            exec.execute {
+                SmsInboxScanner.scanRecentInbox(applicationContext)
+                SmsSyncDispatcher.flushPending(applicationContext)
+                sendHeartbeatAndCheckOrders()
+            }
             exec.scheduleAtFixedRate({
+                SmsInboxScanner.scanRecentInbox(applicationContext)
                 if (SmsQueueDb(applicationContext).getPending().isNotEmpty()) {
                     SmsSyncDispatcher.flushPending(applicationContext)
                 }
