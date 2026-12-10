@@ -46,7 +46,7 @@ object MfsSmsParser {
             lowerBody.contains("cash in") ||
             lowerBody.contains("credited") ||
             lowerBody.contains("payment")
-        if (!isIncoming || lowerBody.contains("otp") || lowerBody.contains("pin")) {
+        if (!isIncoming || lowerBody.contains("otp") || lowerBody.contains("verification code")) {
             return null
         }
 

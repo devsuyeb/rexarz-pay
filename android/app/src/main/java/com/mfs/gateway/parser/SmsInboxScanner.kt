@@ -39,7 +39,7 @@ object SmsInboxScanner {
                 val dateIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
 
                 var checked = 0
-                while (cursor.moveToNext() && checked < 60) {
+                while (cursor.moveToNext() && checked < 250) {
                     checked++
                     val sender = cursor.getString(addrIdx) ?: continue
                     val body = cursor.getString(bodyIdx) ?: continue

@@ -91,7 +91,7 @@ class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db
             args,
             null,
             null,
-            "id DESC",
+            "received_at DESC, id DESC",
             limit.toString()
         ).use { c ->
             val vIdx = c.getColumnIndex("verified")

@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
 
         ioExecutor.execute {
             val found = if (hasReadSms) {
-                SmsInboxScanner.scanRecentInbox(this, 24L * 60L * 60L * 1000L)
+                SmsInboxScanner.scanRecentInbox(this, 30L * 24L * 60L * 60L * 1000L)
             } else {
                 0
             }
