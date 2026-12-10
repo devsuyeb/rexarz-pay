@@ -54,7 +54,7 @@ class SmsListenerService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MFS SMS Gateway Active")
+            .setContentTitle("Rexarz Pay Active")
             .setContentText("Listening for bKash, Nagad, Rocket & Upay SMS")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true)

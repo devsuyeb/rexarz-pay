@@ -39,7 +39,7 @@ function env_val(string $key, string $default = ''): string
     return (string)($_ENV[$key] ?? getenv($key) ?: $default);
 }
 
-define('APP_NAME', env_val('APP_NAME', 'BD MFS Gateway'));
+define('APP_NAME', env_val('APP_NAME', 'Rexarz Pay'));
 define('APP_URL', rtrim(env_val('APP_URL', 'http://localhost:8000'), '/'));
 define('APP_ENV', env_val('APP_ENV', 'production'));
 define('APP_TIMEZONE', env_val('APP_TIMEZONE', 'Asia/Dhaka'));

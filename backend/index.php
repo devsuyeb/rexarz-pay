@@ -11,6 +11,7 @@ require_once __DIR__ . '/includes/partials/header.php';
 ?>
 <main class="home-shell">
     <section class="card home-card">
+        <img src="/assets/img/rexarz-pay-logo.jpg" alt="<?= e(APP_NAME) ?>" style="width:100%;max-height:110px;object-fit:cover;border-radius:10px;margin-bottom:14px;">
         <span class="badge badge-awaiting_payment">Self-Hosted Gateway</span>
         <h1 class="home-title"><?= e(APP_NAME) ?></h1>
         <p class="home-subtitle">

@@ -1,4 +1,8 @@
-# BD MFS Payment Gateway (bKash · Nagad · Rocket · Upay)
+<p align="center">
+  <img src="docs/assets/rexarz-pay-logo.jpg" alt="Rexarz Pay" width="480">
+</p>
+
+# Rexarz Pay (bKash · Nagad · Rocket · Upay)
 
 A self-hosted, open-source payment gateway for **bKash, Nagad, Rocket, and Upay** powered by an **Android SMS Collector app** and a **PHP + MySQL backend**.
 

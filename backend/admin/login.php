@@ -39,6 +39,7 @@ require_once __DIR__ . '/../includes/partials/header.php';
 ?>
 <main class="checkout-shell">
     <section class="card checkout-card">
+        <img src="/assets/img/rexarz-pay-logo.jpg" alt="<?= e(APP_NAME) ?>" style="width:100%;max-height:96px;object-fit:cover;border-radius:10px;margin-bottom:16px;">
         <h1 class="checkout-title">Admin Login</h1>
         <?php if ($error !== ''): ?>
             <div class="form-error"><?= e($error) ?></div>

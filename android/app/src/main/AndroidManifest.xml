@@ -12,7 +12,9 @@
 
     <application
         android:allowBackup="false"
-        android:label="MFS SMS Gateway"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Rexarz Pay"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar"
         android:usesCleartextTraffic="true">

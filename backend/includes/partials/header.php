@@ -8,6 +8,7 @@ require_once __DIR__ . '/../helpers/sanitize.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($page_title) ? e($page_title) . ' - ' . e(APP_NAME) : e(APP_NAME) ?></title>
+    <link rel="icon" type="image/png" href="/assets/img/rexarz-pay-icon.png">
     <link rel="stylesheet" href="/assets/css/root.css?v=<?= filemtime(__DIR__ . '/../../assets/css/root.css') ?>">
     <?php if (!empty($page_css)): ?>
         <?php foreach ($page_css as $css): ?>

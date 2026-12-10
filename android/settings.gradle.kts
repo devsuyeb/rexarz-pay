@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MfsSmsGateway"
+rootProject.name = "RexarzPay"
 include(":app")

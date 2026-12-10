@@ -31,6 +31,10 @@ require_once __DIR__ . '/includes/partials/header.php';
         </section>
     <?php else: ?>
         <section class="card checkout-card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                <img src="/assets/img/rexarz-pay-icon.png" alt="<?= e(APP_NAME) ?>" width="24" height="24" style="border-radius:6px;">
+                <span style="font-weight:700;font-size:0.9375rem;"><?= e(APP_NAME) ?></span>
+            </div>
             <header class="checkout-header">
                 <div>
                     <span class="order-ref">Order #<?= e($payment['merchant_order_id']) ?></span>
