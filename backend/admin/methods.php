@@ -42,7 +42,7 @@ $csrf = csrf_token();
 
             <div class="method-head">
                 <div style="display:flex;align-items:center;gap:10px;">
-                    <img src="/assets/img/providers/<?= e($m['provider']) ?>.svg" alt="<?= e($m['display_name']) ?>" width="24" height="24" style="border-radius:6px;">
+                    <img src="/assets/img/providers/<?= e($m['provider']) ?>.png" alt="<?= e($m['display_name']) ?>" width="28" height="28" style="background:#fff;padding:3px;border-radius:7px;object-fit:contain;">
                     <h2><?= e($m['display_name']) ?></h2>
                 </div>
                 <label style="font-size:0.875rem;font-weight:600;display:flex;align-items:center;gap:6px;">
