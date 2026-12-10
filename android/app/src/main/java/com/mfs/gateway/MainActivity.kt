@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var config: ConfigStore
     private lateinit var db: SmsQueueDb
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var viewStatusDot: View
     private lateinit var tvStatCollected: TextView
     private lateinit var tvStatUnsent: TextView
     private lateinit var tvStatPending: TextView
@@ -65,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         db = SmsQueueDb(this)
 
         toolbar = findViewById(R.id.toolbar)
+        viewStatusDot = findViewById(R.id.viewStatusDot)
         tvStatCollected = findViewById(R.id.tvStatCollected)
         tvStatUnsent = findViewById(R.id.tvStatUnsent)
         tvStatPending = findViewById(R.id.tvStatPending)
@@ -133,9 +136,9 @@ class MainActivity : AppCompatActivity() {
 
         if (config.listenerEnabled) {
             ContextCompat.startForegroundService(this, Intent(this, SmsListenerService::class.java))
-            toolbar.subtitle = "Listener Active"
+            viewStatusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.rexarz_green))
         } else {
-            toolbar.subtitle = "Listener Stopped"
+            viewStatusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.rexarz_red))
         }
 
         renderList()
@@ -420,12 +423,21 @@ class MainActivity : AppCompatActivity() {
             setPadding(32, 48, 32, 48)
         }
         val tvTitle = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             text = title
             textSize = 15f
+            gravity = Gravity.CENTER
             setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val tvSub = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             text = subtitle
             textSize = 13f
             gravity = Gravity.CENTER
