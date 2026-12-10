@@ -1,0 +1,154 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../includes/helpers/csrf.php';
+require_once __DIR__ . '/../includes/models/payment.php';
+
+$admin_title = 'Payments';
+require_once __DIR__ . '/includes/header.php';
+
+expire_overdue_payments();
+$pdo = get_db();
+
+$counts = $pdo->query(
+    "SELECT
+        SUM(status = 'paid') AS paid_count,
+        SUM(status = 'pending_verification') AS pending_count,
+        SUM(status = 'manual_review') AS review_count,
+        COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) AS total_volume
+     FROM payments"
+)->fetch();
+
+$manualQueue = $pdo->query(
+    "SELECT * FROM payments WHERE status IN ('manual_review', 'pending_verification')
+     ORDER BY created_at DESC LIMIT 30"
+)->fetchAll();
+
+$recentPayments = $pdo->query(
+    'SELECT * FROM payments ORDER BY created_at DESC LIMIT 40'
+)->fetchAll();
+
+$csrf = csrf_token();
+?>
+<div class="page-head">
+    <h1>Payments</h1>
+    <form method="post" action="/admin/index.php" style="display:flex;gap:8px;">
+        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+        <button type="submit" name="create_demo" value="1" class="btn btn-primary btn-sm">New Demo Payment</button>
+    </form>
+</div>
+
+<?php
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && verify_csrf($_POST['csrf_token'] ?? null)) {
+    $demo = create_payment_session([
+        'merchant_order_id' => 'DEMO-' . random_int(1000, 9999),
+        'amount' => 150,
+        'auto_deliver' => true,
+    ]);
+    $demoUrl = '/pay.php?token=' . $demo['payment_token'];
+    echo '<div class="alert alert-success">Demo created: <a href="' . e($demoUrl) . '" target="_blank">Open Checkout (' . e($demo['merchant_order_id']) . ')</a></div>';
+}
+?>
+
+<section class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-label">Paid Volume</div>
+        <div class="stat-value"><?= number_format((float)($counts['total_volume'] ?? 0), 2) ?> BDT</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Paid Orders</div>
+        <div class="stat-value"><?= (int)($counts['paid_count'] ?? 0) ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Pending (30m)</div>
+        <div class="stat-value"><?= (int)($counts['pending_count'] ?? 0) ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Manual Review</div>
+        <div class="stat-value"><?= (int)($counts['review_count'] ?? 0) ?></div>
+    </div>
+</section>
+
+<?php if (!empty($manualQueue)): ?>
+<section class="card section-card">
+    <h2 class="section-title">Verification Queue</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Order</th>
+                <th class="hide-mobile">Method</th>
+                <th class="hide-mobile">Sender / TrxID</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($manualQueue as $p): ?>
+            <tr>
+                <td>
+                    <strong>#<?= e($p['merchant_order_id']) ?></strong>
+                    <div class="mobile-sub">
+                        <?= e(strtoupper((string)$p['provider'])) ?> · <?= e($p['trx_id'] ?? '-') ?>
+                    </div>
+                </td>
+                <td class="hide-mobile"><?= e(strtoupper((string)$p['provider'])) ?> (<?= e($p['account_type'] ?? '-') ?>)</td>
+                <td class="hide-mobile">
+                    <div><?= e($p['trx_id'] ?? '-') ?></div>
+                    <div class="muted-text" style="font-size:0.75rem;"><?= e($p['sender_number'] ?? '') ?></div>
+                </td>
+                <td><?= number_format((float)$p['amount'], 2) ?></td>
+                <td><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
+                <td>
+                    <div class="action-row">
+                        <button type="button" class="btn btn-primary btn-sm"
+                                data-admin-action="approve_payment"
+                                data-payment-id="<?= (int)$p['id'] ?>"
+                                data-csrf="<?= e($csrf) ?>">Approve</button>
+                        <button type="button" class="btn btn-secondary btn-sm"
+                                data-admin-action="reject_payment"
+                                data-payment-id="<?= (int)$p['id'] ?>"
+                                data-csrf="<?= e($csrf) ?>">Reject</button>
+                    </div>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</section>
+<?php endif; ?>
+
+<section class="card section-card">
+    <h2 class="section-title">Recent Payments</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Order</th>
+                <th class="hide-mobile">Provider</th>
+                <th class="hide-mobile">TrxID</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th class="hide-mobile">Verified By</th>
+                <th>Link</th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($recentPayments as $p): ?>
+            <tr>
+                <td>
+                    <strong>#<?= e($p['merchant_order_id']) ?></strong>
+                    <div class="mobile-sub"><?= e($p['trx_id'] ?? '-') ?></div>
+                </td>
+                <td class="hide-mobile"><?= e(strtoupper((string)($p['provider'] ?? '-'))) ?></td>
+                <td class="hide-mobile"><?= e($p['trx_id'] ?? '-') ?></td>
+                <td><?= number_format((float)$p['amount'], 2) ?></td>
+                <td><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
+                <td class="hide-mobile"><?= e($p['verified_by'] ?? '-') ?></td>
+                <td><a href="/pay.php?token=<?= e($p['payment_token']) ?>" target="_blank">View</a></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</section>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

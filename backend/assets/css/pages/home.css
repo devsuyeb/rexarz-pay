@@ -1,0 +1,40 @@
+.home-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.home-card {
+    width: 100%;
+    max-width: 520px;
+    padding: 28px;
+}
+
+.home-title {
+    margin: 12px 0 8px;
+    font-size: 1.625rem;
+}
+
+.home-subtitle {
+    margin: 0 0 20px;
+    color: var(--color-text-muted);
+}
+
+.home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.home-meta {
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}

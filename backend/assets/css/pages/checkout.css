@@ -1,0 +1,167 @@
+.checkout-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.checkout-card {
+    width: 100%;
+    max-width: 460px;
+    padding: 24px;
+}
+
+.checkout-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 20px;
+}
+
+.order-ref {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    font-weight: 500;
+}
+
+.amount-display {
+    margin: 4px 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.checkout-title {
+    margin: 0 0 8px;
+    font-size: 1.25rem;
+}
+
+.muted-text {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+}
+
+.small-note {
+    font-size: 0.8125rem;
+    margin-top: 12px;
+}
+
+.provider-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.provider-tab {
+    padding: 10px 6px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.provider-tab.is-active {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+}
+
+.merchant-box {
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-bottom: 20px;
+}
+
+.merchant-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.mode-tag {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.merchant-number {
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.instruction-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.84rem;
+    color: var(--color-text-muted);
+}
+
+.instruction-list li + li {
+    margin-top: 4px;
+}
+
+.btn-full {
+    width: 100%;
+    padding: 12px 16px;
+}
+
+.form-error {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    margin-bottom: 14px;
+}
+
+.status-panel {
+    text-align: center;
+    padding: 12px 0;
+}
+
+.status-panel h2 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+}
+
+.countdown-box {
+    margin: 18px auto;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+    max-width: 220px;
+}
+
+.countdown-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin-bottom: 4px;
+}
+
+.countdown-timer {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.status-actions {
+    margin-top: 18px;
+}

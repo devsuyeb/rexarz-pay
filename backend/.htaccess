@@ -1,0 +1,16 @@
+RewriteEngine On
+
+# 1. Block direct access to system folders
+RewriteRule ^(config|database|includes)/ - [F,L,NC]
+
+# 2. Block hidden files (.env, .git, etc.)
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+# 3. Strip trailing slashes for non-directories
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)/$ /$1 [L,R=301]
+
+# 4. Clean URLs: map extensionless requests to .php
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.php -f
+RewriteRule ^(.*)$ $1.php [L,QSA]
