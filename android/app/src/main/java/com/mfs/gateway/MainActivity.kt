@@ -1,20 +1,22 @@
 package com.mfs.gateway
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -83,12 +85,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_refresh -> {
-                    ioExecutor.execute {
-                        SmsInboxScanner.scanRecentInbox(this)
-                        SmsSyncDispatcher.flushPending(this) { _, _ ->
-                            refreshServerOverview()
-                        }
-                    }
+                    triggerManualReload()
                     true
                 }
                 else -> false
@@ -203,6 +200,34 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             filterChipGroup.addView(chip)
+        }
+    }
+
+    private fun triggerManualReload() {
+        val hasReadSms = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        ioExecutor.execute {
+            val found = if (hasReadSms) {
+                SmsInboxScanner.scanRecentInbox(this, 24L * 60L * 60L * 1000L)
+            } else {
+                0
+            }
+            SmsSyncDispatcher.flushPending(this) { sent, _ ->
+                refreshServerOverview()
+                runOnUiThread {
+                    renderList()
+                    val msg = when {
+                        !hasReadSms -> "Refreshed · Grant SMS permission in Settings for inbox scan"
+                        found > 0 -> "Synced · $found new SMS found"
+                        sent > 0 -> "Synced · $sent pending SMS sent"
+                        else -> "Refreshed · Up to date"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -369,15 +394,35 @@ class MainActivity : AppCompatActivity() {
         if (p.status in listOf("awaiting_payment", "pending_verification", "manual_review")) {
             val actions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 16, 0, 0)
+                setPadding(0, 20, 0, 0)
             }
-            val btnApprove = Button(this).apply {
-                text = "Manual Verify"
+            val orange = ContextCompat.getColor(this, R.color.rexarz_orange)
+            val surfaceAlt = ContextCompat.getColor(this, R.color.rexarz_surface_alt)
+            val border = ContextCompat.getColor(this, R.color.rexarz_border)
+            val white = ContextCompat.getColor(this, R.color.rexarz_text)
+
+            val btnApprove = MaterialButton(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = 10
+                }
+                text = "Verify"
+                isAllCaps = false
+                cornerRadius = 22
+                backgroundTintList = ColorStateList.valueOf(orange)
+                setTextColor(white)
                 setOnClickListener { performManualVerify(p.id, true) }
             }
-            val btnReject = Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            val btnReject = MaterialButton(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = 10
+                }
                 text = "Reject"
-                setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
+                isAllCaps = false
+                cornerRadius = 22
+                backgroundTintList = ColorStateList.valueOf(surfaceAlt)
+                strokeColor = ColorStateList.valueOf(border)
+                strokeWidth = 2
+                setTextColor(white)
                 setOnClickListener { performManualVerify(p.id, false) }
             }
             actions.addView(btnApprove)
