@@ -4,9 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.os.Bundle
-import android.view.View
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -32,9 +32,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var config: ConfigStore
     private lateinit var db: SmsQueueDb
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var tvStatCollected: TextView
+    private lateinit var tvStatUnsent: TextView
+    private lateinit var tvStatPending: TextView
     private lateinit var tabLayout: TabLayout
     private lateinit var filterChipGroup: ChipGroup
-    private lateinit var btnSyncPending: Button
     private lateinit var listContainer: LinearLayout
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -59,9 +61,11 @@ class MainActivity : AppCompatActivity() {
         db = SmsQueueDb(this)
 
         toolbar = findViewById(R.id.toolbar)
+        tvStatCollected = findViewById(R.id.tvStatCollected)
+        tvStatUnsent = findViewById(R.id.tvStatUnsent)
+        tvStatPending = findViewById(R.id.tvStatPending)
         tabLayout = findViewById(R.id.tabLayout)
         filterChipGroup = findViewById(R.id.filterChipGroup)
-        btnSyncPending = findViewById(R.id.btnSyncPending)
         listContainer = findViewById(R.id.listContainer)
 
         toolbar.setOnMenuItemClickListener { item ->
@@ -71,14 +75,16 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_refresh -> {
-                    refreshServerOverview()
+                    SmsSyncDispatcher.flushPending(this) { _, _ ->
+                        refreshServerOverview()
+                    }
                     true
                 }
                 else -> false
             }
         }
 
-        btnSyncPending.setOnClickListener {
+        findViewById<MaterialCardView>(R.id.cardStatUnsent).setOnClickListener {
             SmsSyncDispatcher.flushPending(this) { sent, failed ->
                 runOnUiThread {
                     Toast.makeText(this, "Synced: $sent, Failed: $failed", Toast.LENGTH_SHORT).show()
@@ -109,9 +115,9 @@ class MainActivity : AppCompatActivity() {
 
         if (config.listenerEnabled) {
             ContextCompat.startForegroundService(this, Intent(this, SmsListenerService::class.java))
-            toolbar.subtitle = "Listener Active · bKash, Nagad, Rocket, Upay"
+            toolbar.subtitle = "Listener Active"
         } else {
-            toolbar.subtitle = "Listener Stopped (Open Settings)"
+            toolbar.subtitle = "Listener Stopped"
         }
 
         renderList()
@@ -126,7 +132,6 @@ class MainActivity : AppCompatActivity() {
     private fun rebuildFilterChips() {
         filterChipGroup.removeAllViews()
         if (activeTab == 0) {
-            btnSyncPending.visibility = View.VISIBLE
             val options = listOf(
                 "all" to "All",
                 "sent" to "Sent",
@@ -139,10 +144,9 @@ class MainActivity : AppCompatActivity() {
                 renderList()
             }
         } else {
-            btnSyncPending.visibility = View.GONE
             val options = listOf(
                 "all" to "All",
-                "pending" to "Pending / Review",
+                "pending" to "Pending",
                 "paid" to "Paid"
             )
             addChips(options, paymentFilter) { selected ->
@@ -153,12 +157,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addChips(options: List<Pair<String, String>>, current: String, onSelect: (String) -> Unit) {
+        val checkedColor = ContextCompat.getColor(this, R.color.rexarz_orange)
+        val surfaceColor = ContextCompat.getColor(this, R.color.rexarz_surface)
+        val borderColor = ContextCompat.getColor(this, R.color.rexarz_border)
+        val textColor = ContextCompat.getColor(this, R.color.rexarz_text)
+
         for ((key, label) in options) {
+            val isSelected = (key == current)
             val chip = Chip(this).apply {
                 text = label
                 isCheckable = true
-                isChecked = (key == current)
-                setOnClickListener { onSelect(key) }
+                isChecked = isSelected
+                setTextColor(textColor)
+                chipStrokeWidth = 2f
+                chipStrokeColor = ColorStateList.valueOf(if (isSelected) checkedColor else borderColor)
+                chipBackgroundColor = ColorStateList.valueOf(if (isSelected) checkedColor else surfaceColor)
+                setOnClickListener {
+                    onSelect(key)
+                    rebuildFilterChips()
+                }
             }
             filterChipGroup.addView(chip)
         }
@@ -181,17 +198,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateStats(allSms: List<QueuedSms>) {
+        tvStatCollected.text = allSms.size.toString()
+        tvStatUnsent.text = allSms.count { it.status != "SENT" }.toString()
+        tvStatPending.text = cachedPayments.count {
+            it.status in listOf("awaiting_payment", "pending_verification", "manual_review")
+        }.toString()
+    }
+
     private fun renderList() {
+        val allSms = db.getAll(100)
+        updateStats(allSms)
+
         listContainer.removeAllViews()
         if (activeTab == 0) {
-            renderSmsList()
+            renderSmsList(allSms)
         } else {
             renderPaymentsList()
         }
     }
 
-    private fun renderSmsList() {
-        val all = db.getAll(100)
+    private fun renderSmsList(all: List<QueuedSms>) {
         val filtered = all.filter { sms ->
             when (smsFilter) {
                 "sent" -> sms.status == "SENT"
@@ -203,7 +230,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (filtered.isEmpty()) {
-            addEmptyState("No SMS matching filter.")
+            addEmptyState("No SMS captured yet", "Incoming bKash, Nagad, Rocket, and Upay SMS will appear here.")
             return
         }
 
@@ -214,7 +241,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderPaymentsList() {
         if (!config.isConfigured()) {
-            addEmptyState("Configure server in Settings to load website payments.")
+            addEmptyState("Server not paired", "Open Settings to paste your Pairing JSON.")
             return
         }
         val filtered = cachedPayments.filter { p ->
@@ -226,7 +253,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (filtered.isEmpty()) {
-            addEmptyState("No website payments found.")
+            addEmptyState("No payments found", "Orders created on your website will appear here.")
             return
         }
 
@@ -242,18 +269,26 @@ class MainActivity : AppCompatActivity() {
         val title = TextView(this).apply {
             text = "${sms.provider.uppercase()} · ${"%.2f".format(sms.amount)} BDT"
             textSize = 15f
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val trxLine = TextView(this).apply {
-            text = "TrxID: ${sms.trxId}" + (if (!sms.senderNumber.isNullOrBlank()) " · From: ${sms.senderNumber}" else "")
+            text = "TrxID: ${sms.trxId}" + (if (!sms.senderNumber.isNullOrBlank()) " · ${sms.senderNumber}" else "")
             textSize = 13f
+            setPadding(0, 4, 0, 4)
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text_muted))
         }
         val syncText = if (sms.status == "SENT") "Sent" else "Not Sent"
         val verifyText = if (sms.verified) "Verified" else "Unverified"
         val meta = TextView(this).apply {
             text = "$syncText · $verifyText · ${sms.receivedAt}"
             textSize = 12f
-            setTextColor(if (sms.verified) Color.parseColor("#16A34A") else Color.parseColor("#94A3B8"))
+            setTextColor(
+                ContextCompat.getColor(
+                    context,
+                    if (sms.verified) R.color.rexarz_green else R.color.rexarz_amber
+                )
+            )
         }
 
         box.addView(title)
@@ -270,6 +305,7 @@ class MainActivity : AppCompatActivity() {
         val title = TextView(this).apply {
             text = "#${p.orderId} · ${"%.2f".format(p.amount)} BDT"
             textSize = 15f
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val detail = TextView(this).apply {
@@ -278,17 +314,22 @@ class MainActivity : AppCompatActivity() {
             val snd = if (p.senderNumber.isNotBlank()) " · ${p.senderNumber}" else ""
             text = "$prov · TrxID: $trx$snd"
             textSize = 13f
+            setPadding(0, 4, 0, 4)
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text_muted))
         }
         val statusLine = TextView(this).apply {
             val by = if (p.verifiedBy.isNotBlank()) " (${p.verifiedBy})" else ""
-            text = "Status: ${p.status.replace('_', ' ')}$by · ${p.createdAt}"
+            text = "${p.status.replace('_', ' ').uppercase()}$by · ${p.createdAt}"
             textSize = 12f
             setTextColor(
-                when (p.status) {
-                    "paid" -> Color.parseColor("#16A34A")
-                    "rejected", "expired" -> Color.parseColor("#DC2626")
-                    else -> Color.parseColor("#D97706")
-                }
+                ContextCompat.getColor(
+                    context,
+                    when (p.status) {
+                        "paid" -> R.color.rexarz_green
+                        "rejected", "expired" -> R.color.rexarz_red
+                        else -> R.color.rexarz_amber
+                    }
+                )
             )
         }
 
@@ -299,7 +340,7 @@ class MainActivity : AppCompatActivity() {
         if (p.status in listOf("awaiting_payment", "pending_verification", "manual_review")) {
             val actions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 12, 0, 0)
+                setPadding(0, 16, 0, 0)
             }
             val btnApprove = Button(this).apply {
                 text = "Manual Verify"
@@ -307,6 +348,7 @@ class MainActivity : AppCompatActivity() {
             }
             val btnReject = Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = "Reject"
+                setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
                 setOnClickListener { performManualVerify(p.id, false) }
             }
             actions.addView(btnApprove)
@@ -337,25 +379,44 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, 0, 16) }
-            radius = 24f
+            ).apply { setMargins(0, 0, 0, 14) }
+            radius = 28f
             strokeWidth = 2
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.rexarz_surface))
+            strokeColor = ContextCompat.getColor(context, R.color.rexarz_border)
         }
     }
 
     private fun createCardContent(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 24, 28, 24)
+            setPadding(32, 26, 32, 26)
         }
     }
 
-    private fun addEmptyState(message: String) {
-        val tv = TextView(this).apply {
-            text = message
-            textSize = 14f
-            setPadding(12, 32, 12, 32)
+    private fun addEmptyState(title: String, subtitle: String) {
+        val card = createCard()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(32, 48, 32, 48)
         }
-        listContainer.addView(tv)
+        val tvTitle = TextView(this).apply {
+            text = title
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val tvSub = TextView(this).apply {
+            text = subtitle
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 0)
+            setTextColor(ContextCompat.getColor(context, R.color.rexarz_text_muted))
+        }
+        box.addView(tvTitle)
+        box.addView(tvSub)
+        card.addView(box)
+        listContainer.addView(card)
     }
 }

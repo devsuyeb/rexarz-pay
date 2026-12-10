@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rexarz_bg">#0B1221</color>
+    <color name="rexarz_surface">#131D33</color>
+    <color name="rexarz_surface_alt">#1B2742</color>
+    <color name="rexarz_border">#24324F</color>
+    <color name="rexarz_orange">#FF6B00</color>
+    <color name="rexarz_orange_soft">#33FF6B00</color>
+    <color name="rexarz_text">#F8FAFC</color>
+    <color name="rexarz_text_muted">#94A3B8</color>
+    <color name="rexarz_green">#22C55E</color>
+    <color name="rexarz_amber">#F59E0B</color>
+    <color name="rexarz_red">#EF4444</color>
+</resources>

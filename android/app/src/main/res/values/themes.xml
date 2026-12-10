@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RexarzPay" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/rexarz_orange</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/rexarz_orange</item>
+        <item name="colorSurface">@color/rexarz_surface</item>
+        <item name="colorOnSurface">@color/rexarz_text</item>
+        <item name="android:windowBackground">@color/rexarz_bg</item>
+        <item name="android:statusBarColor">@color/rexarz_bg</item>
+        <item name="android:navigationBarColor">@color/rexarz_bg</item>
+    </style>
+</resources>
