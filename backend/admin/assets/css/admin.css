@@ -201,20 +201,97 @@
 .alert-danger { background: var(--color-danger-bg); color: var(--color-danger); }
 
 @media (max-width: 768px) {
+    .admin-topbar-inner {
+        padding: 10px 14px;
+        gap: 8px;
+    }
+    .admin-nav {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .admin-nav::-webkit-scrollbar {
+        display: none;
+    }
+    .admin-nav a {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
     .admin-container {
         padding: 16px 12px;
+    }
+    .section-card {
+        padding: 14px;
     }
     .stats-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 10px;
     }
+    .stat-value {
+        font-size: 1.25rem;
+    }
     .methods-grid {
         grid-template-columns: 1fr;
     }
     .hide-mobile {
-        display: none;
+        display: none !important;
     }
     .mobile-sub {
         display: block;
+    }
+    .data-table thead {
+        display: none;
+    }
+    .data-table,
+    .data-table tbody,
+    .data-table tr,
+    .data-table td {
+        display: block;
+        width: 100%;
+    }
+    .data-table tr {
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .data-table tr:last-child {
+        margin-bottom: 0;
+    }
+    .data-table td {
+        padding: 4px 0;
+        border-bottom: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .data-table td.cell-primary {
+        display: block;
+        padding-bottom: 8px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--color-border);
+    }
+    .data-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .data-table td.cell-actions {
+        padding-top: 10px;
+        margin-top: 6px;
+        border-top: 1px solid var(--color-border);
+    }
+    .data-table td.cell-actions .action-row {
+        width: 100%;
+    }
+    .data-table td.cell-actions .btn {
+        flex: 1;
+        min-height: 38px;
     }
 }

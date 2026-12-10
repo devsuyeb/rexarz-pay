@@ -110,6 +110,7 @@ a:hover {
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: capitalize;
+    white-space: nowrap;
 }
 
 .badge-paid { background: var(--color-success-bg); color: var(--color-success); }

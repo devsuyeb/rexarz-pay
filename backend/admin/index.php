@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && ve
         <tbody>
         <?php foreach ($manualQueue as $p): ?>
             <tr>
-                <td>
+                <td class="cell-primary">
                     <strong>#<?= e($p['merchant_order_id']) ?></strong>
                     <div class="mobile-sub">
                         <?= e(strtoupper((string)$p['provider'])) ?> · <?= e($p['trx_id'] ?? '-') ?>
@@ -97,9 +97,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && ve
                     <div><?= e($p['trx_id'] ?? '-') ?></div>
                     <div class="muted-text" style="font-size:0.75rem;"><?= e($p['sender_number'] ?? '') ?></div>
                 </td>
-                <td><?= number_format((float)$p['amount'], 2) ?></td>
-                <td><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
-                <td>
+                <td data-label="Amount"><?= number_format((float)$p['amount'], 2) ?> BDT</td>
+                <td data-label="Status"><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
+                <td class="cell-actions">
                     <div class="action-row">
                         <button type="button" class="btn btn-primary btn-sm"
                                 data-admin-action="approve_payment"
@@ -135,16 +135,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && ve
         <tbody>
         <?php foreach ($recentPayments as $p): ?>
             <tr>
-                <td>
+                <td class="cell-primary">
                     <strong>#<?= e($p['merchant_order_id']) ?></strong>
-                    <div class="mobile-sub"><?= e($p['trx_id'] ?? '-') ?></div>
+                    <div class="mobile-sub"><?= e(strtoupper((string)($p['provider'] ?? '-'))) ?> · <?= e($p['trx_id'] ?? '-') ?></div>
                 </td>
                 <td class="hide-mobile"><?= e(strtoupper((string)($p['provider'] ?? '-'))) ?></td>
                 <td class="hide-mobile"><?= e($p['trx_id'] ?? '-') ?></td>
-                <td><?= number_format((float)$p['amount'], 2) ?></td>
-                <td><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
+                <td data-label="Amount"><?= number_format((float)$p['amount'], 2) ?> BDT</td>
+                <td data-label="Status"><span class="badge badge-<?= e($p['status']) ?>"><?= e(str_replace('_', ' ', $p['status'])) ?></span></td>
                 <td class="hide-mobile"><?= e($p['verified_by'] ?? '-') ?></td>
-                <td><a href="/pay.php?token=<?= e($p['payment_token']) ?>" target="_blank">View</a></td>
+                <td data-label="Checkout"><a href="/pay.php?token=<?= e($p['payment_token']) ?>" target="_blank">View</a></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

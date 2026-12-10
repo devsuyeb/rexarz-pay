@@ -30,15 +30,15 @@ $logs = $pdo->query('SELECT * FROM sms_transactions ORDER BY id DESC LIMIT 100')
         <?php else: ?>
             <?php foreach ($logs as $log): ?>
                 <tr>
-                    <td>
+                    <td class="cell-primary">
                         <strong><?= e(strtoupper($log['provider'])) ?></strong>
                         <div class="mobile-sub"><?= e($log['received_at']) ?></div>
                     </td>
-                    <td><?= e($log['trx_id']) ?></td>
-                    <td><?= number_format((float)$log['amount'], 2) ?></td>
+                    <td data-label="TrxID"><?= e($log['trx_id']) ?></td>
+                    <td data-label="Amount"><?= number_format((float)$log['amount'], 2) ?> BDT</td>
                     <td class="hide-mobile"><?= e($log['sender_number'] ?? $log['raw_sender']) ?></td>
                     <td class="hide-mobile"><?= e($log['tx_type']) ?></td>
-                    <td>
+                    <td data-label="Status">
                         <span class="badge badge-<?= $log['status'] === 'matched' ? 'paid' : ($log['status'] === 'unmatched' ? 'awaiting_payment' : 'expired') ?>">
                             <?= e($log['status']) ?>
                         </span>
