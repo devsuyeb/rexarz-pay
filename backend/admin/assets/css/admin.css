@@ -201,6 +201,16 @@
 .alert-danger { background: var(--color-danger-bg); color: var(--color-danger); }
 
 @media (max-width: 768px) {
+    .admin-container {
+        padding: 16px 12px;
+    }
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+    .methods-grid {
+        grid-template-columns: 1fr;
+    }
     .hide-mobile {
         display: none;
     }

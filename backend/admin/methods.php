@@ -41,7 +41,10 @@ $csrf = csrf_token();
             <input type="hidden" name="provider" value="<?= e($m['provider']) ?>">
 
             <div class="method-head">
-                <h2><?= e($m['display_name']) ?></h2>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <img src="/assets/img/providers/<?= e($m['provider']) ?>.svg" alt="<?= e($m['display_name']) ?>" width="24" height="24" style="border-radius:6px;">
+                    <h2><?= e($m['display_name']) ?></h2>
+                </div>
                 <label style="font-size:0.875rem;font-weight:600;display:flex;align-items:center;gap:6px;">
                     <input type="checkbox" name="is_enabled" value="1" <?= (int)$m['is_enabled'] ? 'checked' : '' ?>>
                     Enabled

@@ -92,7 +92,7 @@ a:hover {
 }
 
 .btn-secondary {
-    background: var(--color-surface-muted);
+    background: var(--color-surface);
     color: var(--color-text);
     border-color: var(--color-border);
 }
@@ -137,12 +137,13 @@ a:hover {
 
 .form-input {
     width: 100%;
+    min-height: 44px;
     padding: 10px 12px;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
     background: var(--color-bg);
     color: var(--color-text);
-    font-size: 0.9375rem;
+    font-size: 1rem;
 }
 
 .form-input:focus {

@@ -52,21 +52,34 @@
 
 .provider-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
     gap: 8px;
     margin-bottom: 16px;
 }
 
 .provider-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     padding: 10px 6px;
+    min-height: 64px;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
     background: var(--color-bg);
     color: var(--color-text);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.provider-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    flex-shrink: 0;
 }
 
 .provider-tab.is-active {
@@ -164,4 +177,23 @@
 
 .status-actions {
     margin-top: 18px;
+}
+
+@media (max-width: 480px) {
+    .checkout-shell {
+        padding: 12px;
+        align-items: flex-start;
+    }
+    .checkout-card {
+        padding: 18px 16px;
+    }
+    .amount-display {
+        font-size: 1.35rem;
+    }
+    .merchant-row {
+        flex-wrap: wrap;
+    }
+    .merchant-number {
+        font-size: 1.0625rem;
+    }
 }

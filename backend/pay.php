@@ -115,7 +115,8 @@ require_once __DIR__ . '/includes/partials/header.php';
                                     data-number="<?= e($m['account_number']) ?>"
                                     data-mode="<?= e($modeLabel) ?>"
                                     data-instructions="<?= e($renderedInstr) ?>">
-                                <?= e($m['display_name']) ?>
+                                <img class="provider-icon" src="/assets/img/providers/<?= e($m['provider']) ?>.svg" alt="<?= e($m['display_name']) ?>" width="22" height="22">
+                                <span><?= e($m['display_name']) ?></span>
                             </button>
                         <?php endforeach; ?>
                     </div>
