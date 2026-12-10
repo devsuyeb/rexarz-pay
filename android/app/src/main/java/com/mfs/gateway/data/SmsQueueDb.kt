@@ -16,10 +16,11 @@ data class QueuedSms(
     val rawSender: String,
     val rawBody: String,
     val receivedAt: String,
-    val status: String
+    val status: String,
+    val verified: Boolean
 )
 
-class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db", null, 1) {
+class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -35,13 +36,18 @@ class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db
                 raw_body TEXT NOT NULL,
                 received_at TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'PENDING',
+                verified INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(provider, trx_id)
             )
             """.trimIndent()
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE sms_queue ADD COLUMN verified INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     fun enqueue(sms: ParsedSms, receivedAtIso: String): Long {
         val cv = ContentValues().apply {
@@ -54,17 +60,26 @@ class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db
             put("raw_body", sms.rawBody)
             put("received_at", receivedAtIso)
             put("status", "PENDING")
+            put("verified", 0)
         }
         return writableDatabase.insertWithOnConflict("sms_queue", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
     }
 
-    fun getPending(): List<QueuedSms> = queryRows("status = ?", arrayOf("PENDING"), 50)
+    fun getPending(): List<QueuedSms> = queryRows("status = ?", arrayOf("PENDING"), 100)
 
-    fun getRecent(limit: Int = 30): List<QueuedSms> = queryRows(null, null, limit)
+    fun getAll(limit: Int = 100): List<QueuedSms> = queryRows(null, null, limit)
 
-    fun markSent(id: Long) {
-        val cv = ContentValues().apply { put("status", "SENT") }
+    fun markSent(id: Long, verified: Boolean = false) {
+        val cv = ContentValues().apply {
+            put("status", "SENT")
+            if (verified) put("verified", 1)
+        }
         writableDatabase.update("sms_queue", cv, "id = ?", arrayOf(id.toString()))
+    }
+
+    fun markVerifiedByTrx(provider: String, trxId: String, isVerified: Boolean) {
+        val cv = ContentValues().apply { put("verified", if (isVerified) 1 else 0) }
+        writableDatabase.update("sms_queue", cv, "provider = ? AND trx_id = ?", arrayOf(provider, trxId))
     }
 
     private fun queryRows(where: String?, args: Array<String>?, limit: Int): List<QueuedSms> {
@@ -79,6 +94,7 @@ class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db
             "id DESC",
             limit.toString()
         ).use { c ->
+            val vIdx = c.getColumnIndex("verified")
             while (c.moveToNext()) {
                 list.add(
                     QueuedSms(
@@ -91,7 +107,8 @@ class SmsQueueDb(context: Context) : SQLiteOpenHelper(context, "mfs_sms_queue.db
                         rawSender = c.getString(c.getColumnIndexOrThrow("raw_sender")),
                         rawBody = c.getString(c.getColumnIndexOrThrow("raw_body")),
                         receivedAt = c.getString(c.getColumnIndexOrThrow("received_at")),
-                        status = c.getString(c.getColumnIndexOrThrow("status"))
+                        status = c.getString(c.getColumnIndexOrThrow("status")),
+                        verified = vIdx >= 0 && c.getInt(vIdx) == 1
                     )
                 )
             }

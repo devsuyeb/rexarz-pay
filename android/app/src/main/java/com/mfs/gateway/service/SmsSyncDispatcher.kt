@@ -23,7 +23,7 @@ object SmsSyncDispatcher {
             for (item in pending) {
                 val res = GatewayApiClient.sendSms(config, item)
                 if (res.success) {
-                    db.markSent(item.id)
+                    db.markSent(item.id, res.matched)
                     sent++
                 } else {
                     failed++

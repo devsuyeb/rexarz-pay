@@ -8,13 +8,31 @@ import java.net.URL
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+data class WebsitePayment(
+    val id: Long,
+    val orderId: String,
+    val amount: Double,
+    val provider: String,
+    val senderNumber: String,
+    val trxId: String,
+    val status: String,
+    val verifiedBy: String,
+    val createdAt: String
+)
+
 object GatewayApiClient {
 
-    data class SendResult(val success: Boolean, val message: String)
+    data class SendResult(val success: Boolean, val matched: Boolean = false, val message: String = "")
+    data class OverviewResult(
+        val success: Boolean,
+        val payments: List<WebsitePayment> = emptyList(),
+        val matchedSmsKeys: Set<String> = emptySet(),
+        val message: String = ""
+    )
 
     fun sendSms(config: ConfigStore, sms: QueuedSms): SendResult {
         if (!config.isConfigured()) {
-            return SendResult(false, "Gateway credentials not configured")
+            return SendResult(false, message = "Gateway credentials not configured")
         }
 
         val payload = JSONObject().apply {
@@ -30,38 +48,116 @@ object GatewayApiClient {
             put("received_at", sms.receivedAt)
         }.toString()
 
-        val timestamp = (System.currentTimeMillis() / 1000L).toString()
-        val signature = hmacSha256("$timestamp.$payload", config.deviceSecret)
+        val res = signedRequest(config, "POST", "/api/v1/sms/ingest.php", "", payload)
+        if (!res.first) return SendResult(false, message = res.second)
 
         return try {
-            val url = URL("${config.serverUrl}/api/v1/sms/ingest.php")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
+            val obj = JSONObject(res.second)
+            val data = obj.optJSONObject("data")
+            val matched = data?.optBoolean("matched", false) ?: false
+            SendResult(true, matched = matched, message = obj.optString("message", "Synced"))
+        } catch (_: Exception) {
+            SendResult(true, matched = false, message = "Synced")
+        }
+    }
+
+    fun fetchOverview(config: ConfigStore): OverviewResult {
+        if (!config.isConfigured()) {
+            return OverviewResult(false, message = "Configure server in Settings first")
+        }
+        val res = signedRequest(config, "GET", "/api/v1/device/overview.php", "", "")
+        if (!res.first) return OverviewResult(false, message = res.second)
+
+        return try {
+            val root = JSONObject(res.second)
+            val data = root.optJSONObject("data") ?: return OverviewResult(false, message = "Empty response")
+
+            val payments = mutableListOf<WebsitePayment>()
+            val pArr = data.optJSONArray("payments")
+            if (pArr != null) {
+                for (i in 0 until pArr.length()) {
+                    val o = pArr.getJSONObject(i)
+                    payments.add(
+                        WebsitePayment(
+                            id = o.optLong("id"),
+                            orderId = o.optString("merchant_order_id", ""),
+                            amount = o.optDouble("amount", 0.0),
+                            provider = o.optString("provider", ""),
+                            senderNumber = o.optString("sender_number", ""),
+                            trxId = o.optString("trx_id", ""),
+                            status = o.optString("status", ""),
+                            verifiedBy = o.optString("verified_by", ""),
+                            createdAt = o.optString("created_at", "")
+                        )
+                    )
+                }
+            }
+
+            val matchedKeys = mutableSetOf<String>()
+            val sArr = data.optJSONArray("sms_statuses")
+            if (sArr != null) {
+                for (i in 0 until sArr.length()) {
+                    val o = sArr.getJSONObject(i)
+                    if (o.optString("status") == "matched") {
+                        matchedKeys.add("${o.optString("provider")}:${o.optString("trx_id")}")
+                    }
+                }
+            }
+
+            OverviewResult(true, payments = payments, matchedSmsKeys = matchedKeys)
+        } catch (e: Exception) {
+            OverviewResult(false, message = e.message ?: "Parse error")
+        }
+    }
+
+    fun manualVerify(config: ConfigStore, paymentId: Long, approve: Boolean): SendResult {
+        if (!config.isConfigured()) return SendResult(false, message = "Not configured")
+        val payload = JSONObject().apply {
+            put("payment_id", paymentId)
+            put("action", if (approve) "approve" else "reject")
+        }.toString()
+        val res = signedRequest(config, "POST", "/api/v1/device/verify.php", "", payload)
+        return SendResult(res.first, message = res.second)
+    }
+
+    private fun signedRequest(
+        config: ConfigStore,
+        method: String,
+        path: String,
+        query: String,
+        body: String
+    ): Pair<Boolean, String> {
+        val timestamp = (System.currentTimeMillis() / 1000L).toString()
+        val signData = if (method == "GET") query else body
+        val signature = hmacSha256("$timestamp.$signData", config.deviceSecret)
+
+        return try {
+            val fullUrl = if (query.isNotEmpty()) "${config.serverUrl}$path?$query" else "${config.serverUrl}$path"
+            val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
                 connectTimeout = 10_000
                 readTimeout = 10_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("X-Device-Key", config.deviceKey)
                 setRequestProperty("X-Timestamp", timestamp)
                 setRequestProperty("X-Signature", signature)
+                if (method == "POST") {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
             }
 
-            conn.outputStream.use { os ->
-                os.write(payload.toByteArray(Charsets.UTF_8))
+            if (method == "POST") {
+                conn.outputStream.use { os -> os.write(body.toByteArray(Charsets.UTF_8)) }
             }
 
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader()?.readText().orEmpty()
+            val respBody = stream?.bufferedReader()?.readText().orEmpty()
             conn.disconnect()
 
-            if (code in 200..299) {
-                SendResult(true, "Synced ($code)")
-            } else {
-                SendResult(false, "HTTP $code: $body")
-            }
+            Pair(code in 200..299, respBody)
         } catch (e: Exception) {
-            SendResult(false, e.message ?: "Network error")
+            Pair(false, e.message ?: "Network error")
         }
     }
 
