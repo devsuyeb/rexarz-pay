@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.mfs.gateway.MainActivity
+import com.mfs.gateway.R
 import com.mfs.gateway.data.ConfigStore
 import com.mfs.gateway.data.SmsQueueDb
 import com.mfs.gateway.network.GatewayApiClient
@@ -123,7 +124,7 @@ class SmsListenerService : Service() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setSmallIcon(R.drawable.ic_notification_rexarz)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(tapPending)
@@ -203,7 +204,7 @@ class SmsListenerService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Rexarz Pay Active")
             .setContentText("Collected: $allCount · Unsent: $unsentCount")
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(R.drawable.ic_notification_rexarz)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
