@@ -32,3 +32,17 @@ function verify_csrf(?string $token): bool
     }
     return hash_equals($_SESSION['csrf_token'], $token);
 }
+
+function set_flash(string $key, string $message): void
+{
+    ensure_session();
+    $_SESSION['_flash'][$key] = $message;
+}
+
+function get_flash(string $key): string
+{
+    ensure_session();
+    $msg = (string)($_SESSION['_flash'][$key] ?? '');
+    unset($_SESSION['_flash'][$key]);
+    return $msg;
+}

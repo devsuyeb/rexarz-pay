@@ -1,17 +1,15 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/helpers/auth.php';
 require_once __DIR__ . '/../includes/helpers/csrf.php';
+require_once __DIR__ . '/../includes/helpers/sanitize.php';
 require_once __DIR__ . '/../includes/models/payment.php';
 
-$admin_title = 'Payments';
-require_once __DIR__ . '/includes/header.php';
-
+require_admin();
 expire_overdue_payments();
 $pdo = get_db();
 
-$demoNotice = '';
-$demoAmount = 10.00;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && verify_csrf($_POST['csrf_token'] ?? null)) {
     $postedAmount = round((float)($_POST['demo_amount'] ?? 10), 2);
     $demoAmount = $postedAmount > 0 ? $postedAmount : 10.00;
@@ -21,8 +19,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && ve
         'auto_deliver' => true,
     ]);
     $demoUrl = '/pay.php?token=' . $demo['payment_token'];
-    $demoNotice = 'Demo created (' . number_format((float)$demo['amount'], 2) . ' BDT): <a href="' . e($demoUrl) . '" target="_blank">Open Checkout (' . e($demo['merchant_order_id']) . ')</a>';
+    set_flash('demo_notice', 'Demo created (' . number_format((float)$demo['amount'], 2) . ' BDT): <a href="' . e($demoUrl) . '" target="_blank">Open Checkout (' . e($demo['merchant_order_id']) . ')</a>');
+    set_flash('demo_amount', number_format($demoAmount, 2, '.', ''));
+    redirect('/admin/index.php');
 }
+
+$demoNotice = get_flash('demo_notice');
+$demoAmountRaw = get_flash('demo_amount');
+$demoAmount = $demoAmountRaw !== '' ? (float)$demoAmountRaw : 10.00;
+
+$admin_title = 'Payments';
+require_once __DIR__ . '/includes/header.php';
 
 $counts = $pdo->query(
     "SELECT

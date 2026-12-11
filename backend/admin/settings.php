@@ -1,23 +1,27 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/helpers/auth.php';
 require_once __DIR__ . '/../includes/helpers/csrf.php';
 
-$admin_title = 'API & App';
-require_once __DIR__ . '/includes/header.php';
+require_admin();
 
-$notice = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf_token'] ?? null)) {
     if (!empty($_POST['rotate_merchant'])) {
         set_setting('merchant_api_key', 'mk_live_' . bin2hex(random_bytes(16)));
         set_setting('merchant_webhook_secret', 'whsec_' . bin2hex(random_bytes(16)));
-        $notice = 'Merchant API credentials rotated.';
+        set_flash('settings_notice', 'Merchant API credentials rotated.');
     } elseif (!empty($_POST['rotate_device'])) {
         set_setting('device_key', 'dev_' . bin2hex(random_bytes(8)));
         set_setting('device_secret', 'ds_' . bin2hex(random_bytes(20)));
-        $notice = 'Android device credentials rotated.';
+        set_flash('settings_notice', 'Android device credentials rotated.');
     }
+    redirect('/admin/settings.php');
 }
+
+$notice = get_flash('settings_notice');
+$admin_title = 'API & App';
+require_once __DIR__ . '/includes/header.php';
 
 $merchantKey = get_setting('merchant_api_key');
 $webhookSecret = get_setting('merchant_webhook_secret');

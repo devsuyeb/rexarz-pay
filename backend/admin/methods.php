@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/helpers/auth.php';
 require_once __DIR__ . '/../includes/helpers/csrf.php';
+require_once __DIR__ . '/../includes/helpers/sanitize.php';
 require_once __DIR__ . '/../includes/models/payment_method.php';
 
-$admin_title = 'Methods';
-require_once __DIR__ . '/includes/header.php';
+require_admin();
 
-$notice = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf_token'] ?? null)) {
     $provider = (string)($_POST['provider'] ?? '');
     if (is_valid_provider($provider)) {
@@ -19,9 +19,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf_token'] ??
             trim((string)($_POST['instructions_send_money'] ?? '')),
             trim((string)($_POST['instructions_payment'] ?? ''))
         );
-        $notice = ucfirst($provider) . ' settings saved.';
+        set_flash('methods_notice', ucfirst($provider) . ' settings saved.');
     }
+    redirect('/admin/methods.php');
 }
+
+$notice = get_flash('methods_notice');
+$admin_title = 'Methods';
+require_once __DIR__ . '/includes/header.php';
 
 $methods = get_payment_methods(false);
 $csrf = csrf_token();
