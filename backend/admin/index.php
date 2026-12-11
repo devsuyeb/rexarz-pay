@@ -10,6 +10,20 @@ require_once __DIR__ . '/includes/header.php';
 expire_overdue_payments();
 $pdo = get_db();
 
+$demoNotice = '';
+$demoAmount = 10.00;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && verify_csrf($_POST['csrf_token'] ?? null)) {
+    $postedAmount = round((float)($_POST['demo_amount'] ?? 10), 2);
+    $demoAmount = $postedAmount > 0 ? $postedAmount : 10.00;
+    $demo = create_payment_session([
+        'merchant_order_id' => 'DEMO-' . random_int(1000, 9999),
+        'amount' => $demoAmount,
+        'auto_deliver' => true,
+    ]);
+    $demoUrl = '/pay.php?token=' . $demo['payment_token'];
+    $demoNotice = 'Demo created (' . number_format((float)$demo['amount'], 2) . ' BDT): <a href="' . e($demoUrl) . '" target="_blank">Open Checkout (' . e($demo['merchant_order_id']) . ')</a>';
+}
+
 $counts = $pdo->query(
     "SELECT
         SUM(status = 'paid') AS paid_count,
@@ -38,23 +52,18 @@ $deviceStatus = get_device_connection_status();
             <?= e($deviceStatus['label']) ?> · <?= e($deviceStatus['ago']) ?>
         </span>
     </div>
-    <form method="post" action="/admin/index.php" style="display:flex;gap:8px;">
+    <form method="post" action="/admin/index.php" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+        <input type="number" name="demo_amount" value="<?= e(number_format($demoAmount, 2, '.', '')) ?>"
+               min="1" step="0.01" aria-label="Demo Amount (BDT)"
+               class="form-input" style="width:96px;min-height:34px;padding:6px 10px;font-size:0.875rem;">
         <button type="submit" name="create_demo" value="1" class="btn btn-primary btn-sm">New Demo Payment</button>
     </form>
 </div>
 
-<?php
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['create_demo']) && verify_csrf($_POST['csrf_token'] ?? null)) {
-    $demo = create_payment_session([
-        'merchant_order_id' => 'DEMO-' . random_int(1000, 9999),
-        'amount' => 150,
-        'auto_deliver' => true,
-    ]);
-    $demoUrl = '/pay.php?token=' . $demo['payment_token'];
-    echo '<div class="alert alert-success">Demo created: <a href="' . e($demoUrl) . '" target="_blank">Open Checkout (' . e($demo['merchant_order_id']) . ')</a></div>';
-}
-?>
+<?php if ($demoNotice !== ''): ?>
+    <div class="alert alert-success"><?= $demoNotice ?></div>
+<?php endif; ?>
 
 <section class="stats-grid">
     <div class="card stat-card">
