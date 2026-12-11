@@ -16,11 +16,12 @@ expire_overdue_payments();
 $pdo = get_db();
 
 $payments = $pdo->query(
-    'SELECT id, payment_token, merchant_order_id, amount, currency, provider, account_type,
+    "SELECT id, payment_token, merchant_order_id, amount, currency, provider, account_type,
             sender_number, trx_id, status, verified_by, created_at, paid_at
      FROM payments
+     WHERE status != 'awaiting_payment'
      ORDER BY id DESC
-     LIMIT 60'
+     LIMIT 60"
 )->fetchAll();
 
 $matchedTrx = $pdo->query(

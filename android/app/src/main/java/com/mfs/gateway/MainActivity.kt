@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         tvStatCollected.text = allSms.size.toString()
         tvStatUnsent.text = allSms.count { it.status != "SENT" }.toString()
         tvStatPending.text = cachedPayments.count {
-            it.status in listOf("awaiting_payment", "pending_verification", "manual_review")
+            it.status in listOf("pending_verification", "manual_review")
         }.toString()
     }
 
@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
         }
         val filtered = cachedPayments.filter { p ->
             when (paymentFilter) {
-                "pending" -> p.status in listOf("awaiting_payment", "pending_verification", "manual_review")
+                "pending" -> p.status in listOf("pending_verification", "manual_review")
                 "paid" -> p.status == "paid"
                 else -> true
             }
@@ -391,7 +391,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(detail)
         box.addView(statusLine)
 
-        if (p.status in listOf("awaiting_payment", "pending_verification", "manual_review")) {
+        if (p.status in listOf("pending_verification", "manual_review")) {
             val actions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, 20, 0, 0)
