@@ -11,25 +11,31 @@ if (keystoreFile.exists()) {
     keystoreFile.inputStream().use { keystoreProps.load(it) }
 }
 
+val envKeystorePath: String? = System.getenv("REXARZ_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val hasEnvSigning = envKeystorePath != null &&
+    !System.getenv("REXARZ_STORE_PASSWORD").isNullOrBlank() &&
+    !System.getenv("REXARZ_KEY_ALIAS").isNullOrBlank() &&
+    !System.getenv("REXARZ_KEY_PASSWORD").isNullOrBlank()
+
 android {
     namespace = "com.mfs.gateway"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.mfs.gateway"
+        applicationId = "com.rexarz.pay"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     signingConfigs {
-        if (keystoreFile.exists()) {
+        if (hasEnvSigning || keystoreFile.exists()) {
             create("release") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = file(envKeystorePath ?: keystoreProps.getProperty("storeFile"))
+                storePassword = System.getenv("REXARZ_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+                keyAlias = System.getenv("REXARZ_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+                keyPassword = System.getenv("REXARZ_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
             }
         }
     }
@@ -37,7 +43,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (keystoreFile.exists()) {
+            signingConfig = if (hasEnvSigning || keystoreFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

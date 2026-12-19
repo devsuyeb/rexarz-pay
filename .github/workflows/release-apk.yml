@@ -29,11 +29,21 @@ jobs:
 
       - name: Build Release APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          REXARZ_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          REXARZ_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          REXARZ_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > rexarz-release.jks
+            export REXARZ_KEYSTORE_PATH="../rexarz-release.jks"
+          fi
+          gradle assembleRelease --no-daemon
 
       - name: Prepare Release Asset
         run: |
-          TAG="${GITHUB_REF_NAME:-v1.0.0}"
+          TAG="${GITHUB_REF_NAME:-v1.2.0}"
           cp android/app/build/outputs/apk/release/app-release.apk "rexarz-pay-${TAG}.apk"
 
       - name: Publish GitHub Release

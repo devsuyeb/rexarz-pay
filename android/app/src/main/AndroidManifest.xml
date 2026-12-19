@@ -19,7 +19,7 @@
         android:label="Rexarz Pay"
         android:supportsRtl="true"
         android:theme="@style/Theme.RexarzPay"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
 
         <activity
             android:name=".MainActivity"
