@@ -22,8 +22,19 @@ CREATE TABLE IF NOT EXISTS `payment_methods` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `sandbox_sessions` (
+    `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `device_key` VARCHAR(48) NOT NULL UNIQUE,
+    `device_secret` VARCHAR(80) NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    `last_seen_at` DATETIME NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY `idx_sandbox_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `sms_transactions` (
     `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `sandbox_scope` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `provider` ENUM('bkash', 'nagad', 'rocket', 'upay') NOT NULL,
     `trx_id` VARCHAR(64) NOT NULL,
     `amount` DECIMAL(12,2) NOT NULL,
@@ -35,12 +46,13 @@ CREATE TABLE IF NOT EXISTS `sms_transactions` (
     `status` ENUM('unmatched', 'matched', 'ignored') NOT NULL DEFAULT 'unmatched',
     `matched_payment_id` BIGINT UNSIGNED NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY `uniq_provider_trx` (`provider`, `trx_id`),
-    KEY `idx_status_provider` (`status`, `provider`, `amount`)
+    UNIQUE KEY `uniq_provider_trx` (`sandbox_scope`, `provider`, `trx_id`),
+    KEY `idx_status_provider` (`sandbox_scope`, `status`, `provider`, `amount`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `payments` (
     `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `sandbox_scope` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `payment_token` CHAR(32) NOT NULL UNIQUE,
     `merchant_order_id` VARCHAR(100) NOT NULL,
     `amount` DECIMAL(12,2) NOT NULL,
@@ -66,7 +78,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
     `webhook_status` SMALLINT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY `uniq_paid_provider_trx` (`provider`, `trx_id`),
+    UNIQUE KEY `uniq_paid_provider_trx` (`sandbox_scope`, `provider`, `trx_id`),
     KEY `idx_status_expires` (`status`, `verification_expires_at`),
     KEY `idx_merchant_order` (`merchant_order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

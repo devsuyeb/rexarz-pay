@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../../includes/helpers/auth.php';
 require_once __DIR__ . '/../../../includes/helpers/csrf.php';
 require_once __DIR__ . '/../../../includes/helpers/response.php';
 require_once __DIR__ . '/../../../includes/models/payment.php';
@@ -30,7 +31,10 @@ if ($amount < 1 || $amount > 10000) {
     $amount = 10.00;
 }
 
+$sandbox = get_or_create_sandbox_session(false);
+
 $payment = create_payment_session([
+    'sandbox_scope' => (int)$sandbox['id'],
     'merchant_order_id' => 'SANDBOX-' . random_int(1000, 9999),
     'amount' => $amount,
     'auto_deliver' => true,

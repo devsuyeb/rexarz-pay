@@ -59,28 +59,107 @@ function require_merchant_api_auth(): void
 
 /**
  * Authenticates Android SMS collector requests using X-Device-Key, X-Timestamp, and HMAC-SHA256 X-Signature.
+ * Supports both the primary merchant device key and temporary 1-hour sandbox device keys (sb_*).
+ *
+ * @return array{is_sandbox: bool, sandbox_id: int, expires_at: ?string}
  */
-function require_device_hmac_auth(string $rawBody): void
+function require_device_hmac_auth(string $rawBody): array
 {
     $deviceKey = $_SERVER['HTTP_X_DEVICE_KEY'] ?? '';
     $timestamp = $_SERVER['HTTP_X_TIMESTAMP'] ?? '';
     $signature = $_SERVER['HTTP_X_SIGNATURE'] ?? '';
 
-    $expectedKey = get_setting('device_key');
-    $secret = get_setting('device_secret');
-
-    if ($expectedKey === '' || $secret === '' || !hash_equals($expectedKey, $deviceKey)) {
-        json_response(false, null, 'Unauthorized device key.', 401);
-    }
     if (!ctype_digit($timestamp) || abs(time() - (int)$timestamp) > 300) {
         json_response(false, null, 'Request timestamp expired or invalid.', 401);
     }
-    $computed = hash_hmac('sha256', $timestamp . '.' . $rawBody, $secret);
-    if (!hash_equals($computed, strtolower($signature))) {
-        json_response(false, null, 'Invalid HMAC signature.', 401);
+
+    $expectedKey = get_setting('device_key');
+    $secret = get_setting('device_secret');
+
+    if ($expectedKey !== '' && $secret !== '' && hash_equals($expectedKey, $deviceKey)) {
+        $computed = hash_hmac('sha256', $timestamp . '.' . $rawBody, $secret);
+        if (!hash_equals($computed, strtolower($signature))) {
+            json_response(false, null, 'Invalid HMAC signature.', 401);
+        }
+        touch_device_heartbeat();
+        return ['is_sandbox' => false, 'sandbox_id' => 0, 'expires_at' => null];
     }
 
-    touch_device_heartbeat();
+    if (str_starts_with($deviceKey, 'sb_')) {
+        $pdo = get_db();
+        $stmt = $pdo->prepare(
+            'SELECT id, device_secret, expires_at FROM sandbox_sessions WHERE device_key = ? AND expires_at > NOW() LIMIT 1'
+        );
+        $stmt->execute([$deviceKey]);
+        $sandbox = $stmt->fetch();
+
+        if ($sandbox) {
+            $computed = hash_hmac('sha256', $timestamp . '.' . $rawBody, (string)$sandbox['device_secret']);
+            if (hash_equals($computed, strtolower($signature))) {
+                $upd = $pdo->prepare('UPDATE sandbox_sessions SET last_seen_at = NOW() WHERE id = ?');
+                $upd->execute([$sandbox['id']]);
+                return [
+                    'is_sandbox' => true,
+                    'sandbox_id' => (int)$sandbox['id'],
+                    'expires_at' => (string)$sandbox['expires_at'],
+                ];
+            }
+            json_response(false, null, 'Invalid HMAC signature.', 401);
+        }
+        json_response(false, null, 'Sandbox session expired. Generate a new temporary pairing.', 401);
+    }
+
+    json_response(false, null, 'Unauthorized device key.', 401);
+}
+
+/**
+ * Deletes expired sandbox sessions and their temporary payments/SMS records.
+ */
+function cleanup_expired_sandboxes(): void
+{
+    $pdo = get_db();
+    $expiredIds = $pdo->query('SELECT id FROM sandbox_sessions WHERE expires_at <= NOW()')->fetchAll(PDO::FETCH_COLUMN);
+    if (empty($expiredIds)) {
+        return;
+    }
+    $placeholders = implode(',', array_fill(0, count($expiredIds), '?'));
+    $pdo->prepare("DELETE FROM payments WHERE sandbox_scope IN ($placeholders)")->execute($expiredIds);
+    $pdo->prepare("DELETE FROM sms_transactions WHERE sandbox_scope IN ($placeholders)")->execute($expiredIds);
+    $pdo->prepare("DELETE FROM sandbox_sessions WHERE id IN ($placeholders)")->execute($expiredIds);
+}
+
+/**
+ * Creates or returns an active 1-hour sandbox session for the current browser session.
+ */
+function get_or_create_sandbox_session(bool $forceNew = false): array
+{
+    ensure_session();
+    cleanup_expired_sandboxes();
+    $pdo = get_db();
+
+    $existingId = (int)($_SESSION['sandbox_id'] ?? 0);
+    if (!$forceNew && $existingId > 0) {
+        $stmt = $pdo->prepare('SELECT * FROM sandbox_sessions WHERE id = ? AND expires_at > NOW() LIMIT 1');
+        $stmt->execute([$existingId]);
+        $row = $stmt->fetch();
+        if ($row) {
+            return $row;
+        }
+    }
+
+    $deviceKey = 'sb_' . bin2hex(random_bytes(8));
+    $deviceSecret = 'sbs_' . bin2hex(random_bytes(18));
+    $expiresAt = date('Y-m-d H:i:s', time() + 3600);
+
+    $ins = $pdo->prepare('INSERT INTO sandbox_sessions (device_key, device_secret, expires_at) VALUES (?, ?, ?)');
+    $ins->execute([$deviceKey, $deviceSecret, $expiresAt]);
+    $newId = (int)$pdo->lastInsertId();
+
+    $_SESSION['sandbox_id'] = $newId;
+
+    $stmt = $pdo->prepare('SELECT * FROM sandbox_sessions WHERE id = ? LIMIT 1');
+    $stmt->execute([$newId]);
+    return $stmt->fetch();
 }
 
 function touch_device_heartbeat(?array $meta = null): void

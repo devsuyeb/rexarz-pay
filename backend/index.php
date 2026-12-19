@@ -2,12 +2,25 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/app.php';
+require_once __DIR__ . '/includes/helpers/auth.php';
 require_once __DIR__ . '/includes/helpers/csrf.php';
 require_once __DIR__ . '/includes/helpers/sanitize.php';
 
 $csrf = csrf_token();
 $apkUrl = 'https://github.com/devsuyeb/rexarz-pay/releases/download/v1.1.1/rexarz-pay-v1.1.1.apk';
 $repoUrl = 'https://github.com/devsuyeb/rexarz-pay';
+
+$activeSandbox = null;
+if (!empty($_SESSION['sandbox_id'])) {
+    $stmt = get_db()->prepare('SELECT * FROM sandbox_sessions WHERE id = ? AND expires_at > NOW() LIMIT 1');
+    $stmt->execute([(int)$_SESSION['sandbox_id']]);
+    $activeSandbox = $stmt->fetch() ?: null;
+}
+$sandboxPairingJson = $activeSandbox ? json_encode([
+    'server_url' => APP_URL,
+    'device_key' => $activeSandbox['device_key'],
+    'device_secret' => $activeSandbox['device_secret'],
+], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '';
 
 $page_title = 'Automated bKash, Nagad, Rocket & Upay Gateway';
 $page_css = ['pages/home.css'];
@@ -119,6 +132,31 @@ require_once __DIR__ . '/includes/partials/header.php';
                 </button>
                 <div class="demo-error" id="demoError" hidden></div>
             </form>
+
+            <div class="sandbox-divider"></div>
+
+            <div class="sandbox-pairing">
+                <div class="sandbox-pairing-head">
+                    <strong>Test with Android App</strong>
+                    <span class="sandbox-ttl" id="sandboxTtl">
+                        <?= $activeSandbox ? '1h Active' : '1h Sandbox' ?>
+                    </span>
+                </div>
+                <p class="sandbox-sub" style="margin-bottom:10px;">
+                    Pair the APK with temporary credentials to verify your demo purchase from your phone.
+                </p>
+
+                <button type="button" class="btn btn-secondary btn-sm" id="genSandboxBtn" data-csrf="<?= e($csrf) ?>" style="width:100%;">
+                    <?= $activeSandbox ? 'Regenerate 1h Pairing JSON' : 'Get 1h App Pairing JSON' ?>
+                </button>
+
+                <div id="sandboxBox" <?= $activeSandbox ? '' : 'hidden' ?> style="margin-top:10px;">
+                    <pre class="code-pre sandbox-json" id="sandboxJson"><?= e($sandboxPairingJson) ?></pre>
+                    <button type="button" class="btn btn-secondary btn-sm" id="copySandboxBtn" data-copy="<?= e($sandboxPairingJson) ?>" style="width:100%;margin-top:8px;">
+                        Copy Pairing JSON
+                    </button>
+                </div>
+            </div>
         </aside>
     </section>
 

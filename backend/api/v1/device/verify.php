@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $rawBody = file_get_contents('php://input') ?: '';
-require_device_hmac_auth($rawBody);
+$device = require_device_hmac_auth($rawBody);
 
 $input = json_decode($rawBody, true);
 if (!is_array($input)) {
@@ -26,7 +26,7 @@ if ($paymentId <= 0 || !in_array($action, ['approve', 'reject'], true)) {
 
 $approve = $action === 'approve';
 $note = $approve ? 'Manually verified from Rexarz Pay app' : 'Rejected from Rexarz Pay app';
-$res = admin_verify_payment($paymentId, $approve, $note);
+$res = admin_verify_payment($paymentId, $approve, $note, $device['sandbox_id']);
 
 if (!$res['ok']) {
     json_response(false, null, $res['message'], 422);

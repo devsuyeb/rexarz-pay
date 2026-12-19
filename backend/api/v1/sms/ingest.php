@@ -10,14 +10,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $rawBody = file_get_contents('php://input') ?: '';
-require_device_hmac_auth($rawBody);
+$device = require_device_hmac_auth($rawBody);
 
 $input = json_decode($rawBody, true);
 if (!is_array($input)) {
     json_response(false, null, 'Invalid JSON body.', 400);
 }
 
-$result = ingest_sms_transaction($input);
+$result = ingest_sms_transaction($input, $device['sandbox_id']);
 if (!$result['ok']) {
     json_response(false, null, $result['message'], 422);
 }

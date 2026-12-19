@@ -10,30 +10,34 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $rawBody = file_get_contents('php://input') ?: '';
-require_device_hmac_auth($rawBody);
+$device = require_device_hmac_auth($rawBody);
 
 $input = json_decode($rawBody, true);
 if (!is_array($input)) {
     $input = [];
 }
 
-$meta = [
-    'listener_active' => (bool)($input['listener_active'] ?? true),
-    'unsent_count' => max(0, (int)($input['unsent_count'] ?? 0)),
-    'battery_unrestricted' => (bool)($input['battery_unrestricted'] ?? false),
-];
+if (!$device['is_sandbox']) {
+    $meta = [
+        'listener_active' => (bool)($input['listener_active'] ?? true),
+        'unsent_count' => max(0, (int)($input['unsent_count'] ?? 0)),
+        'battery_unrestricted' => (bool)($input['battery_unrestricted'] ?? false),
+    ];
+    touch_device_heartbeat($meta);
+}
 
-touch_device_heartbeat($meta);
 expire_overdue_payments();
 
 $pdo = get_db();
-$recentOrders = $pdo->query(
+$stmt = $pdo->prepare(
     "SELECT id, merchant_order_id, amount, provider, trx_id, status, verified_by
      FROM payments
-     WHERE status IN ('pending_verification', 'manual_review', 'paid')
+     WHERE sandbox_scope = ? AND status IN ('pending_verification', 'manual_review', 'paid')
      ORDER BY id DESC
      LIMIT 15"
-)->fetchAll();
+);
+$stmt->execute([$device['sandbox_id']]);
+$recentOrders = $stmt->fetchAll();
 
 json_response(true, [
     'server_time' => time(),

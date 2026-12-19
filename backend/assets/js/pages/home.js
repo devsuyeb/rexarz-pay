@@ -58,6 +58,50 @@
         });
     }
 
+    // 1-Hour Sandbox App Pairing generator
+    const genSandboxBtn = document.getElementById('genSandboxBtn');
+    const sandboxBox = document.getElementById('sandboxBox');
+    const sandboxJsonEl = document.getElementById('sandboxJson');
+    const copySandboxBtn = document.getElementById('copySandboxBtn');
+    const sandboxTtl = document.getElementById('sandboxTtl');
+
+    if (genSandboxBtn) {
+        genSandboxBtn.addEventListener('click', async () => {
+            const isRegen = !sandboxBox.hidden;
+            genSandboxBtn.disabled = true;
+            genSandboxBtn.textContent = 'Generating...';
+
+            try {
+                const res = await fetch('/api/v1/demo/sandbox.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        csrf_token: genSandboxBtn.dataset.csrf,
+                        force_new: isRegen,
+                    }),
+                });
+                const json = await res.json();
+                if (!json.success || !json.data?.pairing_json) {
+                    alert(json.message || 'Could not generate sandbox credentials.');
+                    genSandboxBtn.disabled = false;
+                    genSandboxBtn.textContent = isRegen ? 'Regenerate 1h Pairing JSON' : 'Get 1h App Pairing JSON';
+                    return;
+                }
+
+                sandboxJsonEl.textContent = json.data.pairing_json;
+                copySandboxBtn.setAttribute('data-copy', json.data.pairing_json);
+                sandboxBox.hidden = false;
+                if (sandboxTtl) sandboxTtl.textContent = '1h Active';
+                genSandboxBtn.textContent = 'Regenerate 1h Pairing JSON';
+            } catch {
+                alert('Network error. Please try again.');
+                genSandboxBtn.textContent = isRegen ? 'Regenerate 1h Pairing JSON' : 'Get 1h App Pairing JSON';
+            } finally {
+                genSandboxBtn.disabled = false;
+            }
+        });
+    }
+
     // API integration snippet switcher
     const codeTabs = document.querySelectorAll('.code-tab');
     const codePanels = document.querySelectorAll('[data-code-panel]');

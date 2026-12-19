@@ -5,7 +5,7 @@ $admin_title = 'SMS Logs';
 require_once __DIR__ . '/includes/header.php';
 
 $pdo = get_db();
-$logs = $pdo->query('SELECT * FROM sms_transactions ORDER BY id DESC LIMIT 100')->fetchAll();
+$logs = $pdo->query('SELECT * FROM sms_transactions WHERE sandbox_scope = 0 ORDER BY id DESC LIMIT 100')->fetchAll();
 ?>
 <div class="page-head">
     <h1>SMS Logs</h1>

@@ -30,13 +30,15 @@ function create_payment_session(array $input): array
     $orderId = trim((string)($input['merchant_order_id'] ?? ''));
     $amount = round((float)($input['amount'] ?? 0), 2);
     $autoDeliver = isset($input['auto_deliver']) ? ((bool)$input['auto_deliver'] ? 1 : 0) : 1;
+    $sandboxScope = max(0, (int)($input['sandbox_scope'] ?? 0));
 
     $stmt = $pdo->prepare(
         'INSERT INTO payments
-         (payment_token, merchant_order_id, amount, currency, auto_deliver, customer_name, customer_email, callback_url, return_url, metadata)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         (sandbox_scope, payment_token, merchant_order_id, amount, currency, auto_deliver, customer_name, customer_email, callback_url, return_url, metadata)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([
+        $sandboxScope,
         $token,
         $orderId,
         $amount,
@@ -117,27 +119,29 @@ function submit_customer_payment(string $token, string $provider, string $sender
             return ['ok' => false, 'message' => 'This order requires manual verification or is already closed.'];
         }
 
-        // Prevent TrxID reuse across already-paid or pending orders
+        $scope = (int)($payment['sandbox_scope'] ?? 0);
+
+        // Prevent TrxID reuse across already-paid or pending orders in the same scope
         $dup = $pdo->prepare(
             "SELECT id FROM payments
-             WHERE provider = ? AND trx_id = ? AND id != ? AND status IN ('paid', 'pending_verification')
+             WHERE sandbox_scope = ? AND provider = ? AND trx_id = ? AND id != ? AND status IN ('paid', 'pending_verification')
              LIMIT 1"
         );
-        $dup->execute([$provider, $trxId, $payment['id']]);
+        $dup->execute([$scope, $provider, $trxId, $payment['id']]);
         if ($dup->fetch()) {
             $pdo->rollBack();
             return ['ok' => false, 'message' => 'This Transaction ID has already been used.'];
         }
 
-        // Only auto-match an unmatched SMS received within the verification window (default 30 minutes)
+        // Only auto-match an unmatched SMS received within the verification window (default 30 minutes) in the same scope
         $cutoff = date('Y-m-d H:i:s', time() - (VERIFICATION_WINDOW_MINUTES * 60));
         $smsStmt = $pdo->prepare(
             "SELECT * FROM sms_transactions
-             WHERE provider = ? AND trx_id = ? AND status = 'unmatched'
+             WHERE sandbox_scope = ? AND provider = ? AND trx_id = ? AND status = 'unmatched'
                AND received_at >= ?
              LIMIT 1 FOR UPDATE"
         );
-        $smsStmt->execute([$provider, $trxId, $cutoff]);
+        $smsStmt->execute([$scope, $provider, $trxId, $cutoff]);
         $sms = $smsStmt->fetch();
 
         $accountType = $method['account_type'];
@@ -187,13 +191,13 @@ function submit_customer_payment(string $token, string $provider, string $sender
 /**
  * Admin manually approves or rejects an order (e.g., after 30-min expiry).
  */
-function admin_verify_payment(int $paymentId, bool $approve, string $note = ''): array
+function admin_verify_payment(int $paymentId, bool $approve, string $note = '', int $requiredSandboxScope = 0): array
 {
     $pdo = get_db();
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT * FROM payments WHERE id = ? FOR UPDATE');
-        $stmt->execute([$paymentId]);
+        $stmt = $pdo->prepare('SELECT * FROM payments WHERE id = ? AND sandbox_scope = ? FOR UPDATE');
+        $stmt->execute([$paymentId, $requiredSandboxScope]);
         $payment = $stmt->fetch();
         if (!$payment) {
             $pdo->rollBack();

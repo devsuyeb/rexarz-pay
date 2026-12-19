@@ -37,16 +37,17 @@ $counts = $pdo->query(
         SUM(status = 'pending_verification') AS pending_count,
         SUM(status = 'manual_review') AS review_count,
         COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) AS total_volume
-     FROM payments"
+     FROM payments
+     WHERE sandbox_scope = 0"
 )->fetch();
 
 $manualQueue = $pdo->query(
-    "SELECT * FROM payments WHERE status IN ('manual_review', 'pending_verification')
+    "SELECT * FROM payments WHERE sandbox_scope = 0 AND status IN ('manual_review', 'pending_verification')
      ORDER BY created_at DESC LIMIT 30"
 )->fetchAll();
 
 $recentPayments = $pdo->query(
-    'SELECT * FROM payments ORDER BY created_at DESC LIMIT 40'
+    'SELECT * FROM payments WHERE sandbox_scope = 0 ORDER BY created_at DESC LIMIT 40'
 )->fetchAll();
 
 $csrf = csrf_token();

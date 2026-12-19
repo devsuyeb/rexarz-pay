@@ -10,23 +10,28 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 $query = $_SERVER['QUERY_STRING'] ?? '';
-require_device_hmac_auth($query);
+$device = require_device_hmac_auth($query);
 
 expire_overdue_payments();
 $pdo = get_db();
+$scope = $device['sandbox_id'];
 
-$payments = $pdo->query(
+$payStmt = $pdo->prepare(
     "SELECT id, payment_token, merchant_order_id, amount, currency, provider, account_type,
             sender_number, trx_id, status, verified_by, created_at, paid_at
      FROM payments
-     WHERE status != 'awaiting_payment'
+     WHERE sandbox_scope = ? AND status != 'awaiting_payment'
      ORDER BY id DESC
      LIMIT 60"
-)->fetchAll();
+);
+$payStmt->execute([$scope]);
+$payments = $payStmt->fetchAll();
 
-$matchedTrx = $pdo->query(
-    "SELECT provider, trx_id, status FROM sms_transactions ORDER BY id DESC LIMIT 100"
-)->fetchAll();
+$smsStmt = $pdo->prepare(
+    "SELECT provider, trx_id, status FROM sms_transactions WHERE sandbox_scope = ? ORDER BY id DESC LIMIT 100"
+);
+$smsStmt->execute([$scope]);
+$matchedTrx = $smsStmt->fetchAll();
 
 json_response(true, [
     'payments' => $payments,
